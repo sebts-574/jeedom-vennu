@@ -31,6 +31,21 @@ $('#bt_vennuSyncRooms').off('click').on('click', function () {
   })
 })
 
+/* Bouton « Modèles d'évènement (Agenda) » : fenêtre des modèles (Jeedom 4.4 et plus) */
+$('#bt_vennuTemplates').off('click').on('click', function () {
+  if (typeof jeeDialog === 'undefined') {
+    alert('{{Les modèles d’évènement demandent Jeedom 4.4 ou plus (comme le plugin Agenda).}}')
+    return
+  }
+  jeeDialog.dialog({
+    id: 'md_vennuTemplatesDialog',
+    title: '{{Modèles d’évènement (Agenda)}}',
+    width: Math.min(1100, window.innerWidth - 40),
+    height: Math.max(400, window.innerHeight - 120),
+    contentUrl: 'index.php?v=d&plugin=vennu&modal=templates'
+  })
+})
+
 /* Affichage des commandes (créées par le plugin) */
 function addCmdToTable(_cmd) {
   if (!isset(_cmd)) {

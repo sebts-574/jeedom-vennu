@@ -16,10 +16,16 @@
  * - Toutes les minutes (cron) : calcul des valeurs de chaque salle à partir du
  *   dernier planning reçu. Si Vennu ne répond pas, le dernier planning connu
  *   continue de servir.
+ * - Agenda (facultatif, plugin « Agenda » de Jeedom) : après chaque lecture
+ *   réussie, les « modèles d'évènement » préparés par l'utilisateur créent,
+ *   déplacent ou suppriment des évènements dans l'Agenda. Les actions de ces
+ *   évènements sont celles que l'utilisateur a choisies ; c'est l'Agenda qui
+ *   les lance. Voir vennuAgenda.class.php.
  */
 
 require_once __DIR__ . '/../../../../core/php/core.inc.php';
 require_once __DIR__ . '/vennuSchedule.class.php';
+require_once __DIR__ . '/vennuAgenda.class.php';
 
 class vennu extends eqLogic {
 	/* La clé du lieu est rangée chiffrée par Jeedom. */
@@ -115,6 +121,11 @@ class vennu extends eqLogic {
 		self::setConnectionState(true, '');
 		self::updateAllValues();
 		$sync['venue'] = $data['venue']['name'];
+		try {
+			$sync['agenda'] = self::syncAgenda($data);
+		} catch (Throwable $e) {
+			log::add(__CLASS__, 'error', __('Agenda : mise à jour impossible', __FILE__) . ' : ' . $e->getMessage());
+		}
 		return $sync;
 	}
 
@@ -251,6 +262,261 @@ class vennu extends eqLogic {
 			$venue->checkAndUpdateCmd('lastError', vennuSchedule::NONE_TEXT);
 		} else {
 			$venue->checkAndUpdateCmd('lastError', date('Y-m-d H:i') . ' ' . $error);
+		}
+	}
+
+	/* ------------------------------------------------ Agenda (calendar) */
+
+	/* Marques rangées dans chaque évènement créé par le plugin (paramètres de l'évènement). */
+	const AGENDA_TEMPLATE = 'vennuTemplate';
+	const AGENDA_ACTIONS = 'vennuActions';
+	const AGENDA_LOOK = 'vennuLook';
+
+	/** Le plugin Agenda (calendar) est-il installé et actif ? */
+	public static function agendaAvailable() {
+		try {
+			$plugin = plugin::byId('calendar');
+			if (!is_object($plugin) || $plugin->isActive() != 1) {
+				return false;
+			}
+		} catch (Throwable $e) {
+			return false;
+		}
+		if (!class_exists('calendar_event')) {
+			$file = __DIR__ . '/../../../calendar/core/class/calendar.class.php';
+			if (file_exists($file)) {
+				require_once $file;
+			}
+		}
+		return class_exists('calendar') && class_exists('calendar_event');
+	}
+
+	/** Modèles d'évènement enregistrés (nettoyés). */
+	public static function eventTemplates() {
+		$value = config::byKey('eventTemplates', __CLASS__, array());
+		if (!is_array($value)) {
+			$value = json_decode((string) $value, true);
+		}
+		$result = array();
+		if (is_array($value)) {
+			foreach ($value as $template) {
+				try {
+					$result[] = vennuAgenda::normalizeTemplate($template);
+				} catch (Throwable $e) {
+					// Modèle illisible : ignoré.
+				}
+			}
+		}
+		return $result;
+	}
+
+	/** Enregistre les modèles venus de la page du plugin (commandes en #[Objet][Équipement][Commande]#). */
+	public static function saveEventTemplates($templates) {
+		if (!is_array($templates)) {
+			throw new Exception(__('Modèles d\'évènement illisibles', __FILE__));
+		}
+		$clean = array();
+		$ids = array();
+		foreach ($templates as $template) {
+			if (!is_array($template)) {
+				continue;
+			}
+			foreach (array('start', 'end') as $key) {
+				if (isset($template[$key]) && is_array($template[$key])) {
+					$template[$key] = jeedom::fromHumanReadable($template[$key]);
+				}
+			}
+			$template = vennuAgenda::normalizeTemplate($template);
+			while (isset($ids[$template['id']])) {
+				$template['id'] = 'tpl_' . bin2hex(random_bytes(6));
+			}
+			$ids[$template['id']] = true;
+			$clean[] = $template;
+		}
+		config::save('eventTemplates', json_encode($clean), __CLASS__);
+		return $clean;
+	}
+
+	/**
+	 * Met l'Agenda en accord avec le planning : crée, déplace ou supprime les
+	 * évènements des modèles. Les évènements finis ne sont jamais touchés.
+	 */
+	public static function syncAgenda($schedule = null) {
+		$summary = array('created' => 0, 'moved' => 0, 'updated' => 0, 'removed' => 0, 'errors' => 0, 'agendaMissing' => 0);
+		$templates = self::eventTemplates();
+		if ($schedule === null) {
+			$schedule = self::storedSchedule();
+		}
+		if ($schedule === null) {
+			return $summary;
+		}
+		if (!self::agendaAvailable()) {
+			if (count($templates) > 0) {
+				$summary['agendaMissing'] = 1;
+				log::add(__CLASS__, 'warning', __('Agenda : le plugin Agenda n\'est pas installé ou pas activé, aucun évènement créé', __FILE__));
+			}
+			return $summary;
+		}
+		$now = time();
+		$byTemplate = array();
+		foreach (calendar_event::searchByCmd_param('"' . self::AGENDA_TEMPLATE . '"') as $event) {
+			$templateId = (string) $event->getCmd_param(self::AGENDA_TEMPLATE, '');
+			if ($templateId === '' || strtotime($event->getEndDate()) <= $now) {
+				continue; // pas à nous, ou fini : gardé tel quel dans l'historique
+			}
+			$byTemplate[$templateId][] = $event;
+		}
+		$calendars = array();
+		foreach ($templates as $template) {
+			$events = isset($byTemplate[$template['id']]) ? $byTemplate[$template['id']] : array();
+			unset($byTemplate[$template['id']]);
+			$calendar = $template['calendar'] !== '' ? eqLogic::byId($template['calendar']) : null;
+			$usable = is_object($calendar) && $calendar->getEqType_name() == 'calendar';
+			if ($template['enabled'] == 1 && count(vennuAgenda::problems($template)) == 0 && !$usable) {
+				log::add(__CLASS__, 'warning', __('Agenda : agenda introuvable pour le modèle', __FILE__) . ' « ' . $template['name'] . ' »');
+			}
+			$active = $usable && $template['enabled'] == 1 && count(vennuAgenda::problems($template)) == 0;
+			$existing = array();
+			$kept = array();
+			$index = array();
+			foreach ($events as $event) {
+				if (!$active || $event->getEqLogic_id() != $calendar->getId()) {
+					$calendars[$event->getEqLogic_id()] = true;
+					self::removeAgendaEvent($event, $summary);
+					continue;
+				}
+				$interval = array('id' => $event->getId(), 'start' => strtotime($event->getStartDate()), 'end' => strtotime($event->getEndDate()));
+				// Réservation finie mais évènement prolongé après elle (« Finir … minutes après ») : il va à son terme.
+				if ($interval['start'] <= $now && $interval['end'] - 60 * $template['endOffset'] <= $now) {
+					$kept[] = $interval;
+				}
+				$existing[] = $interval;
+				$index[$event->getId()] = $event;
+			}
+			if (!$active) {
+				continue;
+			}
+			$desired = vennuAgenda::desiredEvents($schedule, $template, $now, $kept);
+			$plan = vennuAgenda::reconcile($desired, $existing);
+			foreach ($plan['keep'] as $id) {
+				self::updateAgendaEvent($index[$id], $template, null, null, $summary);
+			}
+			foreach ($plan['move'] as $move) {
+				self::updateAgendaEvent($index[$move['id']], $template, $move['start'], $move['end'], $summary);
+			}
+			foreach ($plan['remove'] as $id) {
+				self::removeAgendaEvent($index[$id], $summary);
+			}
+			foreach ($plan['create'] as $interval) {
+				self::createAgendaEvent($calendar, $template, $interval, $summary);
+			}
+			if (count($plan['move']) + count($plan['remove']) + count($plan['create']) > 0) {
+				$calendars[$calendar->getId()] = true;
+			}
+		}
+		// Modèles supprimés : leurs évènements à venir sont retirés.
+		foreach ($byTemplate as $events) {
+			foreach ($events as $event) {
+				$calendars[$event->getEqLogic_id()] = true;
+				self::removeAgendaEvent($event, $summary);
+			}
+		}
+		foreach (array_keys($calendars) as $calendarId) {
+			$calendar = eqLogic::byId($calendarId);
+			if (is_object($calendar)) {
+				$calendar->refreshWidget();
+			}
+		}
+		if ($summary['created'] + $summary['moved'] + $summary['updated'] + $summary['removed'] + $summary['errors'] > 0) {
+			log::add(__CLASS__, 'info', 'Agenda : ' . json_encode($summary));
+		}
+		return $summary;
+	}
+
+	private static function agendaDate($ts) {
+		return date('Y-m-d H:i:s', $ts);
+	}
+
+	private static function createAgendaEvent($calendar, $template, $interval, &$summary) {
+		try {
+			$event = new calendar_event();
+			$event->setEqLogic_id($calendar->getId());
+			$event->setCmd_param('eventName', $template['name']);
+			$event->setCmd_param('icon', '');
+			$event->setCmd_param('color', $template['color']);
+			$event->setCmd_param('text_color', $template['textColor']);
+			$event->setCmd_param('transparent', 0);
+			$event->setCmd_param('noDisplayOnDashboard', $template['hideOnWidget']);
+			$event->setCmd_param('start', $template['start']);
+			$event->setCmd_param('end', $template['end']);
+			$event->setCmd_param(self::AGENDA_TEMPLATE, $template['id']);
+			$event->setCmd_param(self::AGENDA_ACTIONS, vennuAgenda::actionsFingerprint($template['start'], $template['end']));
+			$event->setCmd_param(self::AGENDA_LOOK, vennuAgenda::lookFingerprint($template['name'], $template['color'], $template['textColor'], $template['hideOnWidget']));
+			$event->setRepeat('enable', 0);
+			$event->setStartDate(self::agendaDate($interval['start']));
+			$event->setEndDate(self::agendaDate($interval['end']));
+			$event->save();
+			$summary['created']++;
+			log::add(__CLASS__, 'debug', 'Agenda : « ' . $template['name'] . ' » ' . self::agendaDate($interval['start']) . ' → ' . self::agendaDate($interval['end']));
+		} catch (Throwable $e) {
+			$summary['errors']++;
+			log::add(__CLASS__, 'error', __('Agenda : évènement non créé', __FILE__) . ' « ' . $template['name'] . ' » : ' . $e->getMessage());
+		}
+	}
+
+	/**
+	 * Met l'évènement à l'heure (si $start est donné) et au goût du modèle :
+	 * actions, nom et couleurs suivent le modèle tant que l'utilisateur ne les a
+	 * pas changés à la main dans l'Agenda ; sinon ses changements sont gardés.
+	 */
+	private static function updateAgendaEvent($event, $template, $start, $end, &$summary) {
+		try {
+			$changed = false;
+			$moved = false;
+			if ($start !== null && (strtotime($event->getStartDate()) != $start || strtotime($event->getEndDate()) != $end)) {
+				$event->setStartDate(self::agendaDate($start));
+				$event->setEndDate(self::agendaDate($end));
+				$moved = true;
+			}
+			$actionsNow = vennuAgenda::actionsFingerprint($event->getCmd_param('start', array()), $event->getCmd_param('end', array()));
+			$actionsWanted = vennuAgenda::actionsFingerprint($template['start'], $template['end']);
+			if ($actionsNow !== $actionsWanted && $actionsNow === $event->getCmd_param(self::AGENDA_ACTIONS, '')) {
+				$event->setCmd_param('start', $template['start']);
+				$event->setCmd_param('end', $template['end']);
+				$event->setCmd_param(self::AGENDA_ACTIONS, $actionsWanted);
+				$changed = true;
+			}
+			$lookNow = vennuAgenda::lookFingerprint($event->getCmd_param('eventName', ''), $event->getCmd_param('color', ''), $event->getCmd_param('text_color', ''), $event->getCmd_param('noDisplayOnDashboard', 0));
+			$lookWanted = vennuAgenda::lookFingerprint($template['name'], $template['color'], $template['textColor'], $template['hideOnWidget']);
+			if ($lookNow !== $lookWanted && $lookNow === $event->getCmd_param(self::AGENDA_LOOK, '')) {
+				$event->setCmd_param('eventName', $template['name']);
+				$event->setCmd_param('color', $template['color']);
+				$event->setCmd_param('text_color', $template['textColor']);
+				$event->setCmd_param('noDisplayOnDashboard', $template['hideOnWidget']);
+				$event->setCmd_param(self::AGENDA_LOOK, $lookWanted);
+				$changed = true;
+			}
+			if ($moved || $changed) {
+				$event->save();
+				$summary[$moved ? 'moved' : 'updated']++;
+			}
+		} catch (Throwable $e) {
+			$summary['errors']++;
+			log::add(__CLASS__, 'error', __('Agenda : évènement non mis à jour', __FILE__) . ' « ' . $template['name'] . ' » : ' . $e->getMessage());
+		}
+	}
+
+	/** Retire un évènement à venir ; s'il est en cours, ses actions de fin sont lancées d'abord. */
+	private static function removeAgendaEvent($event, &$summary) {
+		try {
+			if ($event->getCmd_param('in_progress', 0) == 1) {
+				$event->doAction('end');
+			}
+			$event->remove();
+			$summary['removed']++;
+		} catch (Throwable $e) {
+			$summary['errors']++;
+			log::add(__CLASS__, 'error', __('Agenda : évènement non supprimé', __FILE__) . ' : ' . $e->getMessage());
 		}
 	}
 

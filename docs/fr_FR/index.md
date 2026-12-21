@@ -2,11 +2,14 @@
 
 Ce plugin relie Jeedom à [Vennu](https://vennu.app), le site de réservation de salles. Chaque salle d'un lieu Vennu devient un équipement Jeedom qui indique si elle est occupée et dans combien de minutes commence la prochaine réservation.
 
-Le plugin ne pilote aucun appareil. C'est vous qui écrivez vos scénarios, par exemple : « si la prochaine réservation de la grande salle commence dans moins de 90 minutes, allumer la pompe à chaleur ».
+Le plugin ne pilote aucun appareil lui-même. Deux façons de s'en servir :
+
+- avec le plugin **Agenda** de Jeedom : vous préparez une fois des « modèles d'évènement » (nom, salles, vos actions de début et de fin) et le plugin crée tout seul un évènement dans l'Agenda pour chaque réservation (section 5) ;
+- avec vos propres **scénarios**, par exemple : « si la prochaine réservation de la grande salle commence dans moins de 90 minutes, allumer la pompe à chaleur » (section 6).
 
 ## Ce que Vennu transmet
 
-Seulement les salles du lieu (nom et identifiant) et les horaires des réservations **confirmées** en cours ou qui commencent dans les **48 prochaines heures**. Aucun nom, aucune adresse e-mail, aucun titre de réservation. Les réservations en attente d'approbation ne comptent pas.
+Seulement les salles du lieu (nom et identifiant) et les horaires des réservations **confirmées** en cours ou qui commencent dans les **deux prochains mois** (48 heures avec Vennu 2.4.1 et avant). Aucun nom, aucune adresse e-mail, aucun titre de réservation. Les réservations en attente d'approbation ne comptent pas.
 
 La clé ne permet que de lire : elle ne permet ni de réserver, ni d'annuler, ni de voir les comptes.
 
@@ -54,7 +57,7 @@ Le plugin lit Vennu **toutes les 5 minutes** et recalcule les valeurs **toutes l
 | Commande | Type | Valeur |
 | --- | --- | --- |
 | Occupée | info binaire | 1 pendant une réservation, sinon 0 |
-| Minutes avant la prochaine réservation | info numérique (min) | minutes avant le début de la prochaine réservation ; **99999** s'il n'y en a aucune dans les 48 heures |
+| Minutes avant la prochaine réservation | info numérique (min) | minutes avant le début de la prochaine réservation ; **99999** s'il n'y en a aucune dans la période lue |
 | Début de la prochaine réservation | info texte | par exemple `2026-12-22 18:00`, ou `-` |
 | Fin de l'occupation en cours | info texte | par exemple `21:00` (avec la date si c'est un autre jour), ou `-` |
 | Minutes avant la fin | info numérique (min) | minutes avant la fin de l'occupation en cours ; **0** si la salle est libre |
@@ -76,7 +79,46 @@ Les heures sont celles du lieu (heure d'Oslo pour Vennu) ; les minutes sont calc
 
 Si Vennu ne répond pas (coupure d'Internet, par exemple), le plugin garde le dernier planning reçu et continue le décompte des minutes ; « Connexion Vennu OK » passe à 0. Une réservation annulée disparaît à la lecture suivante (5 minutes au plus).
 
-## 5. Exemples de scénarios
+## 5. Agenda : évènements créés automatiquement
+
+Le plugin **Agenda** (calendar) de Jeedom doit être installé et activé, avec au moins un agenda (Jeedom 4.4.12 ou plus, comme le plugin Agenda).
+
+### Les modèles d'évènement
+
+Un **modèle d'évènement** se prépare une seule fois. Dans la page du plugin, cliquez sur **Modèles d'évènement (Agenda)**, puis **Ajouter un modèle** :
+
+- **Nom de l'évènement** : le nom affiché dans l'Agenda, par exemple `STUDIO` ou `BAT 1 Couloir`.
+- **Agenda** : l'agenda où placer les évènements.
+- **Salles** : la ou les salles Vennu concernées.
+- **Commencer … minutes avant le début de la réservation** : l'avance, par exemple 120 pour préchauffer deux heures avant.
+- **Finir … minutes après la fin** : 0 pour finir avec la réservation, un nombre négatif pour finir avant (par exemple -15).
+- **Couleurs** et **Masquer sur le widget** : comme dans l'Agenda.
+- **Actions de début** et **Actions de fin** : vos commandes, choisies avec le bouton à droite de chaque ligne, par exemple `#[Bâtiment 5][Studio][Confort]#` au début et `#[Bâtiment 5][Studio][Hors gel]#` à la fin. En été, il suffit de changer ces actions (climatiser au lieu de chauffer).
+
+Cliquez sur **Sauvegarder** : les évènements sont créés tout de suite pour les réservations déjà connues, puis tenus à jour à chaque lecture de Vennu (toutes les 5 minutes). **C'est l'Agenda qui lance vos actions**, exactement comme pour un évènement créé à la main ; le plugin ne fait que placer les évènements aux bons horaires.
+
+Une même salle peut avoir plusieurs modèles (par exemple un pour le chauffage de la salle, un pour la ventilation, avec des avances différentes).
+
+### Appareil partagé par plusieurs salles
+
+Un couloir, une ventilation ou un portail peut servir à plusieurs salles. Cochez toutes ces salles dans **le même modèle** : quand leurs réservations se chevauchent ou se suivent, le plugin ne crée qu'un évènement, qui se termine à la fin de la **dernière** réservation. Exemple : BAT 1 réservé de 12 h à 14 h, cabine de traduction de 13 h à 16 h, même couloir → un seul évènement « Couloir » de 12 h à 16 h, et le couloir n'est coupé qu'à 16 h.
+
+De même, deux réservations d'une salle qui se touchent une fois l'avance appliquée donnent un seul évènement (le chauffage n'est pas coupé entre les deux).
+
+### Quand une réservation change
+
+- Réservation **déplacée** dans Vennu : l'évènement est déplacé.
+- Réservation **annulée** : l'évènement est supprimé. S'il était déjà commencé, ses actions de fin sont lancées avant.
+- Vous changez les **actions** (ou le nom, les couleurs) d'un évènement à la main dans l'Agenda : le plugin **garde votre changement** pour cet évènement ; ses horaires suivent toujours la réservation. Les autres évènements suivent toujours le modèle.
+- Vous changez le **modèle** : les évènements à venir que vous n'avez pas modifiés à la main prennent les nouvelles actions.
+- Vous supprimez ou désactivez un modèle : ses évènements à venir sont supprimés.
+- Les évènements **passés** ne sont jamais touchés : ils restent dans l'Agenda.
+
+Si Vennu ne répond pas, les évènements restent tels quels jusqu'à la lecture suivante réussie.
+
+Les évènements créés par le plugin sont des évènements ordinaires de l'Agenda (sans répétition). Ne les recopiez pas à la main : modifiez plutôt le modèle.
+
+## 6. Exemples de scénarios
 
 Dans les exemples, la salle s'appelle « Grande salle » et elle est rangée dans l'objet « Salle des fêtes ». Remplacez les commandes de chauffage par les vôtres.
 
@@ -103,7 +145,7 @@ Conseil : commencez par une seule salle, et vérifiez quelques jours que les val
 
 ## Journal
 
-Le journal du plugin (Analyse → Logs → `vennu`) note les lectures en mode Debug, les salles ajoutées et les erreurs. La clé n'y est jamais écrite.
+Le journal du plugin (Analyse → Logs → `vennu`) note les lectures en mode Debug, les salles ajoutées, les évènements de l'Agenda créés, déplacés ou supprimés, et les erreurs. La clé n'y est jamais écrite.
 
 ## Licence
 

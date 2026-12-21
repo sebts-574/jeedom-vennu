@@ -13,6 +13,8 @@ jobs:
         run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
       - name: Tests du calcul des valeurs
         run: php tests/schedule_test.php
+      - name: Tests du calcul des évènements de l'Agenda
+        run: php tests/agenda_test.php
       - name: Fichiers JSON valides
         run: |
           php -r 'json_decode(file_get_contents("plugin_info/info.json"), false, 512, JSON_THROW_ON_ERROR);'

@@ -18,6 +18,11 @@ $eqLogics = eqLogic::byType($plugin->getId());
 				<br>
 				<span>{{Synchroniser les salles}}</span>
 			</div>
+			<div class="cursor logoSecondary" id="bt_vennuTemplates">
+				<i class="far fa-calendar-alt"></i>
+				<br>
+				<span>{{Modèles d'évènement (Agenda)}}</span>
+			</div>
 			<div class="cursor eqLogicAction logoSecondary" data-action="gotoPluginConf">
 				<i class="fas fa-wrench"></i>
 				<br>
@@ -27,7 +32,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 		<legend><i class="fas fa-door-open"></i> {{Lieu et salles Vennu}}</legend>
 		<?php
 		if (count($eqLogics) == 0) {
-			echo '<br><div class="text-center" style="font-size:1.2em;font-weight:bold;">{{Aucune salle pour l\'instant : saisissez la clé du lieu dans « Configuration », sauvegardez, puis cliquez sur « Synchroniser les salles »}}</div>';
+			echo '<br><div class="text-center" style="font-size:1.2em;font-weight:bold;">{{Aucune salle pour l’instant : saisissez la clé du lieu dans « Configuration », sauvegardez, puis cliquez sur « Synchroniser les salles »}}</div>';
 		} else {
 			echo '<div class="input-group" style="margin:5px;">';
 			echo '<input class="form-control roundedLeft" placeholder="{{Rechercher}}" id="in_searchEqlogic">';

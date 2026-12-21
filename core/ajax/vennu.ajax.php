@@ -31,6 +31,39 @@ try {
 		ajax::success(vennu::refreshFromVennu());
 	}
 
+	// Modèles d'évènement (Agenda) : modèles, agendas et salles pour la fenêtre des modèles.
+	if (init('action') == 'getTemplates') {
+		$available = vennu::agendaAvailable();
+		$calendars = array();
+		if ($available) {
+			foreach (eqLogic::byType('calendar') as $calendar) {
+				$calendars[] = array('id' => $calendar->getId(), 'name' => $calendar->getHumanName(), 'enabled' => $calendar->getIsEnable());
+			}
+		}
+		$rooms = array();
+		$schedule = vennu::storedSchedule();
+		if (is_array($schedule) && isset($schedule['rooms']) && is_array($schedule['rooms'])) {
+			foreach ($schedule['rooms'] as $room) {
+				$rooms[] = array('id' => (string) $room['id'], 'name' => (string) $room['name']);
+			}
+		}
+		$templates = array();
+		foreach (vennu::eventTemplates() as $template) {
+			$template['start'] = jeedom::toHumanReadable($template['start']);
+			$template['end'] = jeedom::toHumanReadable($template['end']);
+			$template['problems'] = vennuAgenda::problems($template);
+			$templates[] = $template;
+		}
+		ajax::success(array('agendaAvailable' => $available ? 1 : 0, 'calendars' => $calendars, 'rooms' => $rooms, 'templates' => $templates));
+	}
+
+	// Enregistrement des modèles, puis mise à jour de l'Agenda avec le dernier planning lu.
+	if (init('action') == 'saveTemplates') {
+		$templates = json_decode(init('templates'), true);
+		vennu::saveEventTemplates($templates);
+		ajax::success(vennu::syncAgenda());
+	}
+
 	throw new Exception(__('Aucune méthode correspondante à', __FILE__) . ' : ' . init('action'));
 } catch (Exception $e) {
 	ajax::error(displayException($e), $e->getCode());
