@@ -1,0 +1,30 @@
+{
+	"id": "vennu",
+	"name": "Vennu",
+	"pluginVersion": "0.1.0",
+	"description": {
+		"fr_FR": "Relie Jeedom à Vennu (réservation de salles) : chaque salle d'un lieu devient un équipement qui indique si elle est occupée et dans combien de minutes commence la prochaine réservation, par exemple pour préchauffer la salle.",
+		"en_US": "Connects Jeedom to Vennu (room booking): each room of a venue becomes a device that tells whether it is booked and in how many minutes the next booking starts, for example to preheat the room."
+	},
+	"licence": "AGPL",
+	"author": "Vennu",
+	"require": "4.2",
+	"category": "organization",
+	"hasDependency": false,
+	"hasOwnDeamon": false,
+	"maxDependancyInstallTime": 0,
+	"documentation": "https://github.com/sebts-574/jeedom-vennu/blob/main/docs/#language#/index.md",
+	"changelog": "https://github.com/sebts-574/jeedom-vennu/blob/main/docs/#language#/changelog.md",
+	"language": [
+		"fr_FR",
+		"en_US"
+	],
+	"compatibility": [
+		"smart",
+		"luna",
+		"atlas",
+		"rpi",
+		"docker",
+		"diy"
+	]
+}
