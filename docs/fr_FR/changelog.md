@@ -1,6 +1,6 @@
 # Journal des versions du plugin Vennu
 
-# 0.3.0 (en test)
+# 0.3.0 (22/12/2026)
 
 - Modèles d'évènement : case « Un seul évènement par jour » (de la première à la dernière réservation de la journée).
 - Fin qui s'adapte à la suite : actions de fin s'il y a encore une réservation le jour même ou le lendemain (par exemple Éco), et après un nombre de jours sans réservation (par exemple Hors gel) ; sinon, actions de fin ordinaires (par exemple Absent).
