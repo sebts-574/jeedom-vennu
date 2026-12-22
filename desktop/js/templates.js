@@ -70,7 +70,8 @@
   }
 
   function templatePanel(t) {
-    t = t || { enabled: 1, startOffset: 0, endOffset: 0, color: '#2980b9', textColor: '#ffffff', rooms: [], start: [], end: [] }
+    t = t || { enabled: 1, dailyEvent: 0, idleDays: '', startOffset: 0, endOffset: 0, color: '#2980b9', textColor: '#ffffff', rooms: [], start: [], end: [], endNextDay: [], endIdle: [] }
+    if (t.idleDays == 0) t.idleDays = ''
     const panel = document.createElement('div')
     panel.className = 'panel panel-default vennuTemplate'
     panel.setAttribute('data-id', t.id || '')
@@ -102,6 +103,8 @@
       + '<div class="col-sm-5"><select class="tplAttr form-control" data-l1key="calendar">' + calendarOptions + '</select></div></div>'
       + '<div class="form-group"><label class="col-sm-3 control-label">{{Salles}}</label>'
       + '<div class="col-sm-9">' + roomBoxes + '</div></div>'
+      + '<div class="form-group"><label class="col-sm-3 control-label">{{Regroupement}}</label>'
+      + '<div class="col-sm-9"><label class="checkbox-inline" style="margin-left:0;"><input type="checkbox" class="tplAttr" data-l1key="dailyEvent"> {{Un seul évènement par jour, de la première à la dernière réservation de la journée}}</label></div></div>'
       + '<div class="form-group"><label class="col-sm-3 control-label">{{Commencer}}</label>'
       + '<div class="col-sm-9"><input type="number" min="0" max="1440" class="tplAttr form-control input-sm" data-l1key="startOffset" style="display:inline-block;width:90px;"> {{minutes avant le début de la réservation}}</div></div>'
       + '<div class="form-group"><label class="col-sm-3 control-label">{{Finir}}</label>'
@@ -114,12 +117,18 @@
       + '<div class="vennuActions" data-type="start"></div>'
       + '<legend style="font-size:1em;">{{Actions de fin}} <a class="btn btn-xs btn-default bt_vennuAddAction" data-type="end"><i class="fas fa-plus-circle"></i> {{Ajouter une action}}</a></legend>'
       + '<div class="vennuActions" data-type="end"></div>'
+      + '<legend style="font-size:1em;">{{Actions de fin s’il y a encore une réservation le jour même ou le lendemain}} <a class="btn btn-xs btn-default bt_vennuAddAction" data-type="endNextDay"><i class="fas fa-plus-circle"></i> {{Ajouter une action}}</a></legend>'
+      + '<div class="help-block" style="margin-top:-8px;">{{Par exemple Éco. Laissez vide pour utiliser les actions de fin ci-dessus.}}</div>'
+      + '<div class="vennuActions" data-type="endNextDay"></div>'
+      + '<legend style="font-size:1em;">{{Actions de fin s’il n’y a aucune réservation pendant}} <input type="number" min="0" max="60" class="tplAttr form-control input-sm" data-l1key="idleDays" style="display:inline-block;width:70px;"> {{jours}} <a class="btn btn-xs btn-default bt_vennuAddAction" data-type="endIdle"><i class="fas fa-plus-circle"></i> {{Ajouter une action}}</a></legend>'
+      + '<div class="help-block" style="margin-top:-8px;">{{Par exemple Hors gel. Nombre de jours vide : jamais. Laissez les actions vides pour utiliser les actions de fin ci-dessus.}}</div>'
+      + '<div class="vennuActions" data-type="endIdle"></div>'
       + '</form></div>'
     panel.setJeeValues(t, '.tplAttr')
     panel.querySelectorAll('.vennuRoom').forEach(function (box) {
       box.checked = (t.rooms || []).indexOf(box.value) >= 0
     })
-    ;['start', 'end'].forEach(function (type) {
+    ;['start', 'end', 'endNextDay', 'endIdle'].forEach(function (type) {
       const holder = panel.querySelector('.vennuActions[data-type="' + type + '"]')
       ;(t[type] || []).forEach(function (a) { holder.appendChild(actionRow(a, type)) })
     })
@@ -141,7 +150,7 @@
       panel.querySelectorAll('.vennuRoom').forEach(function (box) {
         if (box.checked) t.rooms.push(box.value)
       })
-      ;['start', 'end'].forEach(function (type) {
+      ;['start', 'end', 'endNextDay', 'endIdle'].forEach(function (type) {
         t[type] = panel.querySelectorAll('.vennuActions[data-type="' + type + '"] .vennuAction').getJeeValues('.expressionAttr')
       })
       result.push(t)

@@ -1,5 +1,10 @@
 # Journal des versions du plugin Vennu
 
+# 0.3.0 (en test)
+
+- Modèles d'évènement : case « Un seul évènement par jour » (de la première à la dernière réservation de la journée).
+- Fin qui s'adapte à la suite : actions de fin s'il y a encore une réservation le jour même ou le lendemain (par exemple Éco), et après un nombre de jours sans réservation (par exemple Hors gel) ; sinon, actions de fin ordinaires (par exemple Absent).
+
 # 0.2.0 (22/12/2026)
 
 - Agenda : « modèles d'évènement » (nom, agenda, salles, avance, fin, couleurs, actions de début et de fin). Le plugin crée, déplace ou supprime tout seul les évènements dans le plugin Agenda d'après les réservations Vennu ; un appareil partagé par plusieurs salles attend la fin de la dernière réservation ; les actions changées à la main dans un évènement sont gardées.

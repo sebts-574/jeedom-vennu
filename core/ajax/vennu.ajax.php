@@ -49,8 +49,9 @@ try {
 		}
 		$templates = array();
 		foreach (vennu::eventTemplates() as $template) {
-			$template['start'] = jeedom::toHumanReadable($template['start']);
-			$template['end'] = jeedom::toHumanReadable($template['end']);
+			foreach (array('start', 'end', 'endNextDay', 'endIdle') as $key) {
+				$template[$key] = jeedom::toHumanReadable($template[$key]);
+			}
 			$template['problems'] = vennuAgenda::problems($template);
 			$templates[] = $template;
 		}

@@ -1,5 +1,10 @@
 # Vennu plugin changelog
 
+# 0.3.0 (testing)
+
+- Event templates: “A single event per day” checkbox (from the first to the last booking of the day).
+- End that adapts to what comes next: end actions if there is another booking the same day or the next day (for example Eco), and after a number of days without a booking (for example Frost protection); otherwise, ordinary end actions (for example Away).
+
 # 0.2.0 (2026-12-22)
 
 - Calendar: “event templates” (name, calendar, rooms, lead time, end, colours, start and end actions). The plugin creates, moves or deletes events in the Calendar plugin on its own, from Vennu bookings; a device shared by several rooms waits for the end of the last booking; actions changed by hand in an event are kept.

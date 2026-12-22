@@ -93,7 +93,14 @@ Un **modèle d'évènement** se prépare une seule fois. Dans la page du plugin,
 - **Commencer … minutes avant le début de la réservation** : l'avance, par exemple 120 pour préchauffer deux heures avant.
 - **Finir … minutes après la fin** : 0 pour finir avec la réservation, un nombre négatif pour finir avant (par exemple -15).
 - **Couleurs** et **Masquer sur le widget** : comme dans l'Agenda.
-- **Actions de début** et **Actions de fin** : vos commandes, choisies avec le bouton à droite de chaque ligne, par exemple `#[Bâtiment 5][Studio][Confort]#` au début et `#[Bâtiment 5][Studio][Hors gel]#` à la fin. En été, il suffit de changer ces actions (climatiser au lieu de chauffer).
+- **Un seul évènement par jour** (case à cocher) : toutes les réservations d'une journée donnent un seul évènement, du début de la première à la fin de la dernière, même avec un trou entre les deux. Sans la case, chaque réservation a son évènement (celles qui se chevauchent ou se suivent sont regroupées).
+- **Actions de début** et **Actions de fin** : vos commandes, choisies avec le bouton à droite de chaque ligne, par exemple `#[Bâtiment 5][Studio][Confort]#` au début et `#[Bâtiment 5][Studio][Absent]#` à la fin. En été, il suffit de changer ces actions (climatiser au lieu de chauffer).
+- **Actions de fin s'il y a encore une réservation le jour même ou le lendemain** (facultatif) : par exemple `Éco`, pour ne pas laisser trop refroidir la salle.
+- **Actions de fin s'il n'y a aucune réservation pendant … jours** (facultatif) : par exemple `Hors gel` après 3 jours sans réservation. Nombre de jours vide : jamais.
+
+Le plugin choisit tout seul la bonne liste d'actions de fin d'après les réservations suivantes du modèle, et la corrige si une réservation s'ajoute ou s'annule entre-temps. Une liste laissée vide est remplacée par les actions de fin ordinaires. Les réservations lues par Vennu couvrent deux mois : au-delà, le plugin ne peut pas savoir s'il y aura une réservation, et prend les actions de fin ordinaires.
+
+**Avec le plugin Thermostat** (option Smart start) : mettez une avance de **0** et un mode du thermostat (Confort…) en action de début. Le thermostat repère lui-même l'évènement dans l'Agenda et lance la chauffe à temps, d'après la température de la pièce et de l'extérieur. Gardez une avance pour les appareils qui n'anticipent pas tout seuls (ventilation, portail…).
 
 Cliquez sur **Sauvegarder** : les évènements sont créés tout de suite pour les réservations déjà connues, puis tenus à jour à chaque lecture de Vennu (chaque minute). La liste des évènements de la page de l'Agenda ne se met à jour qu'en rechargeant la page ; le widget de l'Agenda, lui, se met à jour tout seul. **C'est l'Agenda qui lance vos actions**, exactement comme pour un évènement créé à la main ; le plugin ne fait que placer les évènements aux bons horaires.
 

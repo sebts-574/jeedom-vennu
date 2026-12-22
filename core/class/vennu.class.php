@@ -268,6 +268,7 @@ class vennu extends eqLogic {
 	const AGENDA_TEMPLATE = 'vennuTemplate';
 	const AGENDA_ACTIONS = 'vennuActions';
 	const AGENDA_LOOK = 'vennuLook';
+	const AGENDA_DAY = 'vennuDay'; // jour de l'évènement (modèles « un seul évènement par jour »)
 
 	/** Le plugin Agenda (calendar) est-il installé et actif ? */
 	public static function agendaAvailable() {
@@ -318,7 +319,7 @@ class vennu extends eqLogic {
 			if (!is_array($template)) {
 				continue;
 			}
-			foreach (array('start', 'end') as $key) {
+			foreach (array('start', 'end', 'endNextDay', 'endIdle') as $key) {
 				if (isset($template[$key]) && is_array($template[$key])) {
 					$template[$key] = jeedom::fromHumanReadable($template[$key]);
 				}
@@ -375,6 +376,7 @@ class vennu extends eqLogic {
 			$active = $usable && $template['enabled'] == 1 && count(vennuAgenda::problems($template)) == 0;
 			$existing = array();
 			$kept = array();
+			$anchors = array();
 			$index = array();
 			foreach ($events as $event) {
 				if (!$active || $event->getEqLogic_id() != $calendar->getId()) {
@@ -384,8 +386,13 @@ class vennu extends eqLogic {
 				}
 				$interval = array('id' => $event->getId(), 'start' => strtotime($event->getStartDate()), 'end' => strtotime($event->getEndDate()));
 				// Réservation finie mais évènement prolongé après elle (« Finir … minutes après ») : il va à son terme.
+				$day = (string) $event->getCmd_param(self::AGENDA_DAY, '');
 				if ($interval['start'] <= $now && $interval['end'] - 60 * $template['endOffset'] <= $now) {
-					$kept[] = $interval;
+					$kept[] = array_merge($interval, array('day' => $day));
+				}
+				// Évènement « par jour » commencé : il garde son début tant que la journée a encore des réservations.
+				if ($interval['start'] <= $now && $day !== '') {
+					$anchors[] = array('start' => $interval['start'], 'day' => $day);
 				}
 				$existing[] = $interval;
 				$index[$event->getId()] = $event;
@@ -393,13 +400,13 @@ class vennu extends eqLogic {
 			if (!$active) {
 				continue;
 			}
-			$desired = vennuAgenda::desiredEvents($schedule, $template, $now, $kept);
+			$desired = vennuAgenda::desiredEvents($schedule, $template, $now, $kept, $template['dailyEvent'] == 1 ? $anchors : array());
 			$plan = vennuAgenda::reconcile($desired, $existing);
-			foreach ($plan['keep'] as $id) {
-				self::updateAgendaEvent($index[$id], $template, null, null, $summary);
+			foreach ($plan['keep'] as $keep) {
+				self::updateAgendaEvent($index[$keep['id']], $template, $keep, false, $summary);
 			}
 			foreach ($plan['move'] as $move) {
-				self::updateAgendaEvent($index[$move['id']], $template, $move['start'], $move['end'], $summary);
+				self::updateAgendaEvent($index[$move['id']], $template, $move, true, $summary);
 			}
 			foreach ($plan['remove'] as $id) {
 				self::removeAgendaEvent($index[$id], $summary);
@@ -444,10 +451,12 @@ class vennu extends eqLogic {
 			$event->setCmd_param('text_color', $template['textColor']);
 			$event->setCmd_param('transparent', 0);
 			$event->setCmd_param('noDisplayOnDashboard', $template['hideOnWidget']);
+			$endActions = vennuAgenda::endActionsFor($template, $interval['endCase']);
 			$event->setCmd_param('start', $template['start']);
-			$event->setCmd_param('end', $template['end']);
+			$event->setCmd_param('end', $endActions);
 			$event->setCmd_param(self::AGENDA_TEMPLATE, $template['id']);
-			$event->setCmd_param(self::AGENDA_ACTIONS, vennuAgenda::actionsFingerprint($template['start'], $template['end']));
+			$event->setCmd_param(self::AGENDA_DAY, $template['dailyEvent'] == 1 ? $interval['day'] : '');
+			$event->setCmd_param(self::AGENDA_ACTIONS, vennuAgenda::actionsFingerprint($template['start'], $endActions));
 			$event->setCmd_param(self::AGENDA_LOOK, vennuAgenda::lookFingerprint($template['name'], $template['color'], $template['textColor'], $template['hideOnWidget']));
 			$event->setRepeat('enable', 0);
 			$event->setStartDate(self::agendaDate($interval['start']));
@@ -462,24 +471,32 @@ class vennu extends eqLogic {
 	}
 
 	/**
-	 * Met l'évènement à l'heure (si $start est donné) et au goût du modèle :
-	 * actions, nom et couleurs suivent le modèle tant que l'utilisateur ne les a
-	 * pas changés à la main dans l'Agenda ; sinon ses changements sont gardés.
+	 * Met l'évènement à l'heure (si $moved) et au goût du modèle : actions de
+	 * début et de fin (celle qui convient à la suite : lendemain, longue
+	 * absence…), nom et couleurs suivent le modèle tant que l'utilisateur ne
+	 * les a pas changés à la main dans l'Agenda ; sinon ses changements sont gardés.
+	 * $wanted : array('start', 'end', 'day', 'endCase').
 	 */
-	private static function updateAgendaEvent($event, $template, $start, $end, &$summary) {
+	private static function updateAgendaEvent($event, $template, $wanted, $moved, &$summary) {
 		try {
 			$changed = false;
-			$moved = false;
-			if ($start !== null && (strtotime($event->getStartDate()) != $start || strtotime($event->getEndDate()) != $end)) {
-				$event->setStartDate(self::agendaDate($start));
-				$event->setEndDate(self::agendaDate($end));
-				$moved = true;
+			if ($moved && (strtotime($event->getStartDate()) != $wanted['start'] || strtotime($event->getEndDate()) != $wanted['end'])) {
+				$event->setStartDate(self::agendaDate($wanted['start']));
+				$event->setEndDate(self::agendaDate($wanted['end']));
+			} else {
+				$moved = false;
 			}
+			$day = $template['dailyEvent'] == 1 ? $wanted['day'] : '';
+			if ((string) $event->getCmd_param(self::AGENDA_DAY, '') !== $day) {
+				$event->setCmd_param(self::AGENDA_DAY, $day);
+				$changed = true;
+			}
+			$endActions = vennuAgenda::endActionsFor($template, $wanted['endCase']);
 			$actionsNow = vennuAgenda::actionsFingerprint($event->getCmd_param('start', array()), $event->getCmd_param('end', array()));
-			$actionsWanted = vennuAgenda::actionsFingerprint($template['start'], $template['end']);
+			$actionsWanted = vennuAgenda::actionsFingerprint($template['start'], $endActions);
 			if ($actionsNow !== $actionsWanted && $actionsNow === $event->getCmd_param(self::AGENDA_ACTIONS, '')) {
 				$event->setCmd_param('start', $template['start']);
-				$event->setCmd_param('end', $template['end']);
+				$event->setCmd_param('end', $endActions);
 				$event->setCmd_param(self::AGENDA_ACTIONS, $actionsWanted);
 				$changed = true;
 			}

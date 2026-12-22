@@ -21,6 +21,7 @@ class vennuAgenda {
 	const MAX_START_OFFSET = 1440; // minutes (24 h)
 	const MAX_END_OFFSET = 1440;
 	const MIN_DURATION = 60; // secondes : l'Agenda refuse un évènement trop court
+	const MAX_IDLE_DAYS = 60; // Vennu renvoie deux mois de réservations
 
 	/* Modèle nettoyé (valeurs par défaut, bornes), ou exception si incomplet. */
 	public static function normalizeTemplate($t) {
@@ -51,8 +52,12 @@ class vennuAgenda {
 			'color' => self::color($t, 'color', '#2980b9'),
 			'textColor' => self::color($t, 'textColor', '#ffffff'),
 			'hideOnWidget' => self::flag($t, 'hideOnWidget', 0),
+			'dailyEvent' => self::flag($t, 'dailyEvent', 0),
+			'idleDays' => self::bounded($t, 'idleDays', 0, 0, self::MAX_IDLE_DAYS),
 			'start' => self::normalizeActions(isset($t['start']) ? $t['start'] : array()),
 			'end' => self::normalizeActions(isset($t['end']) ? $t['end'] : array()),
+			'endNextDay' => self::normalizeActions(isset($t['endNextDay']) ? $t['endNextDay'] : array()),
+			'endIdle' => self::normalizeActions(isset($t['endIdle']) ? $t['endIdle'] : array()),
 		);
 	}
 
@@ -127,16 +132,36 @@ class vennuAgenda {
 	/*
 	 * Intervalles voulus pour un modèle : réservations de ses salles, avance et
 	 * décalage appliqués, chevauchements fusionnés ; seuls ceux qui ne sont pas
-	 * finis à $now. Renvoie une liste triée de array('start' => ts, 'end' => ts).
+	 * finis à $now. Renvoie une liste triée de
+	 * array('start' => ts, 'end' => ts, 'day' => 'Y-m-d', 'endCase' => …).
+	 *
+	 * - Modèle « un seul évènement par jour » : toutes les réservations d'une
+	 *   même journée (jour de leur début) donnent un évènement, du début de la
+	 *   première à la fin de la dernière, même avec un trou entre les deux.
+	 * - endCase dit quelle liste d'actions de fin employer, d'après l'évènement
+	 *   suivant du même modèle : 'nextDay' s'il commence le jour même ou le
+	 *   lendemain, 'idle' s'il n'y en a aucun pendant idleDays jours (et que la
+	 *   période lue par Vennu permet de le savoir), sinon 'default'.
+	 *
 	 * $kept : intervalles d'évènements déjà commencés dont la réservation est
 	 * finie (Vennu ne la renvoie plus) mais qui continuent après elle (fin après
 	 * la réservation) : ils sont gardés et fusionnés comme les autres, pour
 	 * qu'une réservation qui suit ne fasse pas couper l'appareil entre les deux.
+	 * $anchors : évènements « par jour » déjà commencés (array('start', 'day')) :
+	 * si d'autres réservations restent ce jour-là, l'évènement garde son début
+	 * (les réservations finies du matin ne sont plus renvoyées par Vennu).
+	 * $dayOf : fonction ts → jour (« Y-m-d » à l'heure de Jeedom).
 	 */
-	public static function desiredEvents($schedule, $template, $now, $kept = array()) {
+	public static function desiredEvents($schedule, $template, $now, $kept = array(), $anchors = array(), $dayOf = null) {
+		if ($dayOf === null) {
+			$dayOf = function ($ts) {
+				return date('Y-m-d', $ts);
+			};
+		}
+		$daily = !empty($template['dailyEvent']);
 		$intervals = array();
 		foreach ($kept as $k) {
-			$intervals[] = array('start' => intval($k['start']), 'end' => intval($k['end']));
+			$intervals[] = array('start' => intval($k['start']), 'end' => intval($k['end']), 'day' => isset($k['day']) && $k['day'] !== '' ? $k['day'] : $dayOf(intval($k['start'])));
 		}
 		$bookings = isset($schedule['bookings']) && is_array($schedule['bookings']) ? $schedule['bookings'] : array();
 		foreach ($bookings as $b) {
@@ -148,7 +173,24 @@ class vennuAgenda {
 			if ($end - $start < self::MIN_DURATION) {
 				continue;
 			}
-			$intervals[] = array('start' => $start, 'end' => $end);
+			$intervals[] = array('start' => $start, 'end' => $end, 'day' => $dayOf(intval($b['startTs'])));
+		}
+		if ($daily) {
+			$days = array();
+			foreach ($intervals as $i) {
+				if (!isset($days[$i['day']])) {
+					$days[$i['day']] = $i;
+				} else {
+					$days[$i['day']]['start'] = min($days[$i['day']]['start'], $i['start']);
+					$days[$i['day']]['end'] = max($days[$i['day']]['end'], $i['end']);
+				}
+			}
+			foreach ($anchors as $a) {
+				if (isset($a['day'], $a['start']) && isset($days[$a['day']]) && intval($a['start']) < $days[$a['day']]['end']) {
+					$days[$a['day']]['start'] = min($days[$a['day']]['start'], intval($a['start']));
+				}
+			}
+			$intervals = array_values($days);
 		}
 		usort($intervals, function ($a, $b) {
 			return $a['start'] == $b['start'] ? $a['end'] - $b['end'] : $a['start'] - $b['start'];
@@ -162,13 +204,41 @@ class vennuAgenda {
 				$merged[] = $i;
 			}
 		}
+		$horizon = null;
+		if (isset($schedule['generatedTs'], $schedule['windowHours']) && is_numeric($schedule['generatedTs']) && is_numeric($schedule['windowHours'])) {
+			$horizon = intval($schedule['generatedTs']) + 3600 * intval($schedule['windowHours']);
+		}
+		$idleDays = isset($template['idleDays']) ? intval($template['idleDays']) : 0;
 		$result = array();
-		foreach ($merged as $m) {
+		foreach ($merged as $n => $m) {
+			$next = isset($merged[$n + 1]) ? $merged[$n + 1] : null;
+			$case = 'default';
+			$tomorrow = date('Y-m-d', strtotime($m['day'] . ' 12:00 +1 day'));
+			if ($next !== null && $dayOf($next['start']) <= $tomorrow) {
+				$case = 'nextDay';
+			} elseif ($idleDays > 0) {
+				$limit = $m['end'] + 86400 * $idleDays;
+				if ($next !== null ? $next['start'] >= $limit : ($horizon === null || $limit <= $horizon)) {
+					$case = 'idle';
+				}
+			}
+			$m['endCase'] = $case;
 			if ($m['end'] > $now) {
 				$result[] = $m;
 			}
 		}
 		return $result;
+	}
+
+	/* Actions de fin à employer pour un évènement, d'après son endCase (liste vide → actions de fin ordinaires). */
+	public static function endActionsFor($template, $case) {
+		if ($case == 'nextDay' && !empty($template['endNextDay'])) {
+			return $template['endNextDay'];
+		}
+		if ($case == 'idle' && !empty($template['endIdle'])) {
+			return $template['endIdle'];
+		}
+		return $template['end'];
 	}
 
 	/*
@@ -197,7 +267,7 @@ class vennuAgenda {
 		foreach ($freeDesired as $d => $want) {
 			foreach ($freeExisting as $e => $have) {
 				if ($have['start'] == $want['start'] && $have['end'] == $want['end']) {
-					$keep[] = $have['id'];
+					$keep[] = array_merge($want, array('id' => $have['id']));
 					unset($freeDesired[$d], $freeExisting[$e]);
 					break;
 				}
@@ -215,7 +285,7 @@ class vennuAgenda {
 				}
 			}
 			if ($best !== null) {
-				$move[] = array('id' => $freeExisting[$best]['id'], 'start' => $want['start'], 'end' => $want['end']);
+				$move[] = array_merge($want, array('id' => $freeExisting[$best]['id']));
 				unset($freeDesired[$d], $freeExisting[$best]);
 			}
 		}
@@ -223,7 +293,7 @@ class vennuAgenda {
 		foreach ($freeDesired as $d => $want) {
 			foreach ($freeExisting as $e => $have) {
 				if ($dayOf($have['start']) == $dayOf($want['start'])) {
-					$move[] = array('id' => $have['id'], 'start' => $want['start'], 'end' => $want['end']);
+					$move[] = array_merge($want, array('id' => $have['id']));
 					unset($freeDesired[$d], $freeExisting[$e]);
 					break;
 				}

@@ -111,6 +111,58 @@ check(
 	show(vennuAgenda::desiredEvents(array('bookings' => array(booking('x', '2026-12-22 13:10', '2026-12-22 14:00'))), $tail, $now2, array(array('start' => oslo('2026-12-22 12:00'), 'end' => oslo('2026-12-22 13:15')))))
 );
 
+// --- Un seul évènement par jour ---
+$jour = vennuAgenda::normalizeTemplate(array('name' => 'Chauffage', 'calendar' => '1', 'rooms' => array('a', 'b'), 'dailyEvent' => 1));
+check('case « un seul évènement par jour » (absente = non)', array(1, 0), array($jour['dailyEvent'], $couloir['dailyEvent']));
+$jours = array('bookings' => array(
+	booking('a', '2026-12-22 08:00', '2026-12-22 10:00'),
+	booking('b', '2026-12-22 18:00', '2026-12-22 20:00'), // autre salle, même jour, trou de 8 h
+	booking('a', '2026-12-23 09:00', '2026-12-23 11:00'),
+	booking('a', '2026-12-28 09:00', '2026-12-28 11:00'),
+));
+$now3 = oslo('2026-12-22 07:00');
+check('un évènement par jour, du début de la première à la fin de la dernière', array('22 08:00-22 20:00', '23 09:00-23 11:00', '28 09:00-28 11:00'), show(vennuAgenda::desiredEvents($jours, $jour, $now3)));
+check('sans la case : un évènement par réservation', 4, count(vennuAgenda::desiredEvents($jours, vennuAgenda::normalizeTemplate(array('name' => 'x', 'calendar' => '1', 'rooms' => array('a', 'b'))), $now3)));
+$sansMatin = array('bookings' => array_slice($jours['bookings'], 1));
+check(
+	'évènement du jour commencé : garde son début quand la réservation du matin est finie',
+	array('22 08:00-22 20:00', '23 09:00-23 11:00', '28 09:00-28 11:00'),
+	show(vennuAgenda::desiredEvents($sansMatin, $jour, oslo('2026-12-22 10:30'), array(), array(array('start' => oslo('2026-12-22 08:00'), 'day' => '2026-12-22'))))
+);
+check(
+	'… mais pas s\'il ne reste aucune réservation ce jour-là',
+	array('23 09:00-23 11:00', '28 09:00-28 11:00'),
+	show(vennuAgenda::desiredEvents(array('bookings' => array_slice($jours['bookings'], 2)), $jour, oslo('2026-12-22 10:30'), array(), array(array('start' => oslo('2026-12-22 08:00'), 'day' => '2026-12-22'))))
+);
+
+// --- Fin qui s'adapte à la suite ---
+$fin = vennuAgenda::normalizeTemplate(array(
+	'name' => 'Chauffage', 'calendar' => '1', 'rooms' => array('a', 'b'), 'dailyEvent' => 1, 'idleDays' => '4',
+	'end' => array(array('cmd' => '#absent#')), 'endNextDay' => array(array('cmd' => '#eco#')), 'endIdle' => array(array('cmd' => '#horsgel#')),
+));
+$cases = function ($schedule, $t, $now) {
+	return array_map(function ($i) use ($t) {
+		return date('d', $i['start']) . ' ' . $i['endCase'] . ' ' . vennuAgenda::endActionsFor($t, $i['endCase'])[0]['cmd'];
+	}, vennuAgenda::desiredEvents($schedule, $t, $now));
+};
+$jours['generatedTs'] = $now3;
+$jours['windowHours'] = 62 * 24;
+check(
+	'réservée le lendemain → Éco ; suivante dans 5 jours (≥ 4) → Hors gel ; dernière, rien dans les 4 jours → Hors gel',
+	array('22 nextDay #eco#', '23 idle #horsgel#', '28 idle #horsgel#'),
+	$cases($jours, $fin, $now3)
+);
+$fin6 = $fin;
+$fin6['idleDays'] = 6;
+check('suivante dans 5 jours (< 6) → Absent', array('22 nextDay #eco#', '23 default #absent#', '28 idle #horsgel#'), $cases($jours, $fin6, $now3));
+check('période lue trop courte pour savoir → Absent (corrigé plus tard)', 'default', vennuAgenda::desiredEvents(array('bookings' => array($jours['bookings'][3]), 'generatedTs' => $now3, 'windowHours' => 48), $fin, $now3)[0]['endCase']);
+$fin0 = $fin;
+$fin0['idleDays'] = 0;
+check('nombre de jours vide → jamais Hors gel', array('22 nextDay #eco#', '23 default #absent#', '28 default #absent#'), $cases($jours, $fin0, $now3));
+$vide = vennuAgenda::normalizeTemplate(array('name' => 'x', 'calendar' => '1', 'rooms' => array('a'), 'idleDays' => 4, 'end' => array(array('cmd' => '#absent#'))));
+check('listes vides → actions de fin ordinaires', array('#absent#', '#absent#'), array(vennuAgenda::endActionsFor($vide, 'nextDay')[0]['cmd'], vennuAgenda::endActionsFor($vide, 'idle')[0]['cmd']));
+check('nombre de jours borné à 60', 60, vennuAgenda::normalizeTemplate(array('idleDays' => 400))['idleDays']);
+
 // --- Rapprochement ---
 $d = function ($s, $e) {
 	return array('start' => oslo($s), 'end' => oslo($e));
@@ -127,10 +179,10 @@ $r = vennuAgenda::reconcile(
 		$x(4, '2026-12-26 09:00', '2026-12-26 10:00'), // annulée : supprimé
 	)
 );
-check('identique gardé', array(1), $r['keep']);
+check('identique gardé', array(1), array_column($r['keep'], 'id'));
 check('chevauchement et même jour : déplacés', array(
-	array('id' => 2, 'start' => oslo('2026-12-22 18:30'), 'end' => oslo('2026-12-22 21:00')),
-	array('id' => 3, 'start' => oslo('2026-12-25 09:00'), 'end' => oslo('2026-12-25 10:00')),
+	array('start' => oslo('2026-12-22 18:30'), 'end' => oslo('2026-12-22 21:00'), 'id' => 2),
+	array('start' => oslo('2026-12-25 09:00'), 'end' => oslo('2026-12-25 10:00'), 'id' => 3),
 ), $r['move']);
 check('nouvelle réservation : créé', array($d('2026-12-28 09:00', '2026-12-28 10:00')), $r['create']);
 check('réservation annulée : supprimé', array(4), $r['remove']);

@@ -93,7 +93,14 @@ An **event template** is set up only once. On the plugin page, click **Event tem
 - **Start … minutes before the start of the booking**: the lead time, for example 120 to preheat two hours before.
 - **End … minutes after the end**: 0 to end with the booking, a negative number to end before (for example -15).
 - **Colours** and **Hide on the widget**: as in the Calendar.
-- **Start actions** and **End actions**: your commands, chosen with the button on the right of each line, for example `#[Building 5][Studio][Comfort]#` at the start and `#[Building 5][Studio][Frost protection]#` at the end. In summer, just change these actions (cool instead of heat).
+- **A single event per day** (checkbox): all the bookings of a day give a single event, from the start of the first to the end of the last, even with a gap in between. Without it, each booking has its own event (overlapping or back-to-back bookings are grouped).
+- **Start actions** and **End actions**: your commands, chosen with the button on the right of each line, for example `#[Building 5][Studio][Comfort]#` at the start and `#[Building 5][Studio][Away]#` at the end. In summer, just change these actions (cool instead of heat).
+- **End actions if there is another booking the same day or the next day** (optional): for example `Eco`, so the room does not cool down too much.
+- **End actions if there is no booking for … days** (optional): for example `Frost protection` after 3 days without a booking. Empty number of days: never.
+
+The plugin picks the right end actions on its own from the template's next bookings, and corrects them if a booking is added or cancelled in the meantime. An empty list is replaced by the ordinary end actions. Vennu sends two months of bookings: beyond that, the plugin cannot know whether there will be a booking and uses the ordinary end actions.
+
+**With the Thermostat plugin** (Smart start option): set a lead time of **0** and a thermostat mode (Comfort…) as start action. The thermostat finds the event in the Calendar itself and starts heating in time, from the room and outdoor temperatures. Keep a lead time for devices that do not anticipate on their own (ventilation, gate…).
 
 Click **Save**: events are created right away for the bookings already known, then kept up to date at each read of Vennu (every minute). The event list on the Calendar page only updates when you reload the page; the Calendar widget updates by itself. **The Calendar runs your actions**, exactly as for an event created by hand; the plugin only places the events at the right times.
 
