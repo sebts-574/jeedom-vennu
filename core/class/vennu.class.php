@@ -11,10 +11,9 @@
  * (occupée, minutes avant la prochaine réservation…). Le plugin ne pilote
  * aucun appareil : l'utilisateur écrit ses propres scénarios.
  *
- * - Toutes les 5 minutes (cron5) : lecture du planning dans Vennu, avec la clé
+ * - Toutes les minutes (cron) : lecture du planning dans Vennu, avec la clé
  *   du lieu (en-tête Authorization, jamais écrite dans le journal).
- * - Toutes les minutes (cron) : calcul des valeurs de chaque salle à partir du
- *   dernier planning reçu. Si Vennu ne répond pas, le dernier planning connu
+ *   puis calcul des valeurs de chaque salle à partir du dernier planning reçu. Si Vennu ne répond pas, le dernier planning connu
  *   continue de servir.
  * - Agenda (facultatif, plugin « Agenda » de Jeedom) : après chaque lecture
  *   réussie, les « modèles d'évènement » préparés par l'utilisateur créent,
@@ -36,15 +35,13 @@ class vennu extends eqLogic {
 
 	/* ------------------------------------------------------------- tâches */
 
+	/* Chaque minute : lecture de Vennu (et mise à jour de l'Agenda), puis calcul des valeurs. */
 	public static function cron() {
-		self::updateAllValues();
-	}
-
-	public static function cron5() {
 		try {
 			self::refreshFromVennu();
 		} catch (Exception $e) {
-			// Déjà noté dans le journal et dans « Connexion Vennu OK ».
+			// Déjà noté dans le journal et dans « Connexion Vennu OK » : le dernier planning reçu continue de servir.
+			self::updateAllValues();
 		}
 	}
 

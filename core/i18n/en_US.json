@@ -40,7 +40,7 @@
 		"Connexion réussie": "Connection successful",
 		"En cours…": "Working…",
 		"Erreur de communication avec Jeedom": "Communication error with Jeedom",
-		"Sauvegardez avant de synchroniser. Ensuite, le plugin lit Vennu toutes les 5 minutes et ajoute tout seul les nouvelles salles.": "Save before synchronising. Then the plugin reads Vennu every 5 minutes and adds new rooms by itself.",
+		"Sauvegardez avant de synchroniser. Ensuite, le plugin lit Vennu chaque minute et ajoute tout seul les nouvelles salles.": "Save before synchronising. Then the plugin reads Vennu every minute and adds new rooms by itself.",
 		"Synchroniser les salles": "Synchronise rooms",
 		"Tester la connexion": "Test connection",
 		"absente(s) de Vennu": "no longer in Vennu",

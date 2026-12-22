@@ -48,7 +48,7 @@ Dans la page de configuration du plugin :
 
 Rangez ensuite chaque équipement dans l'objet (la pièce) Jeedom de votre choix.
 
-Le plugin lit Vennu **toutes les 5 minutes** et recalcule les valeurs **toutes les minutes** à partir du dernier planning reçu. Une nouvelle salle est ajoutée toute seule ; une salle renommée dans Vennu est renommée dans Jeedom (sauf si vous l'avez renommée vous-même) ; une salle supprimée dans Vennu n'est pas supprimée dans Jeedom, elle est marquée « Absente de Vennu ».
+Le plugin lit Vennu et recalcule les valeurs **chaque minute**. Si Vennu ne répond pas, le dernier planning reçu continue de servir. Une nouvelle salle est ajoutée toute seule ; une salle renommée dans Vennu est renommée dans Jeedom (sauf si vous l'avez renommée vous-même) ; une salle supprimée dans Vennu n'est pas supprimée dans Jeedom, elle est marquée « Absente de Vennu ».
 
 ## 4. Les commandes
 
@@ -77,7 +77,7 @@ Les heures sont celles du lieu (heure d'Oslo pour Vennu) ; les minutes sont calc
 | Dernière erreur | info texte | message de la dernière erreur, ou `-` |
 | Rafraîchir | action | relit Vennu tout de suite |
 
-Si Vennu ne répond pas (coupure d'Internet, par exemple), le plugin garde le dernier planning reçu et continue le décompte des minutes ; « Connexion Vennu OK » passe à 0. Une réservation annulée disparaît à la lecture suivante (5 minutes au plus).
+Si Vennu ne répond pas (coupure d'Internet, par exemple), le plugin garde le dernier planning reçu et continue le décompte des minutes ; « Connexion Vennu OK » passe à 0. Une réservation annulée disparaît à la lecture suivante (une minute au plus).
 
 ## 5. Agenda : évènements créés automatiquement
 
@@ -95,7 +95,7 @@ Un **modèle d'évènement** se prépare une seule fois. Dans la page du plugin,
 - **Couleurs** et **Masquer sur le widget** : comme dans l'Agenda.
 - **Actions de début** et **Actions de fin** : vos commandes, choisies avec le bouton à droite de chaque ligne, par exemple `#[Bâtiment 5][Studio][Confort]#` au début et `#[Bâtiment 5][Studio][Hors gel]#` à la fin. En été, il suffit de changer ces actions (climatiser au lieu de chauffer).
 
-Cliquez sur **Sauvegarder** : les évènements sont créés tout de suite pour les réservations déjà connues, puis tenus à jour à chaque lecture de Vennu (toutes les 5 minutes). **C'est l'Agenda qui lance vos actions**, exactement comme pour un évènement créé à la main ; le plugin ne fait que placer les évènements aux bons horaires.
+Cliquez sur **Sauvegarder** : les évènements sont créés tout de suite pour les réservations déjà connues, puis tenus à jour à chaque lecture de Vennu (chaque minute). La liste des évènements de la page de l'Agenda ne se met à jour qu'en rechargeant la page ; le widget de l'Agenda, lui, se met à jour tout seul. **C'est l'Agenda qui lance vos actions**, exactement comme pour un évènement créé à la main ; le plugin ne fait que placer les évènements aux bons horaires.
 
 Une même salle peut avoir plusieurs modèles (par exemple un pour le chauffage de la salle, un pour la ventilation, avec des avances différentes).
 

@@ -37,7 +37,7 @@ if (!isConnect()) {
 				<a class="btn btn-default" id="bt_vennuTest"><i class="fas fa-plug"></i> {{Tester la connexion}}</a>
 				<a class="btn btn-success" id="bt_vennuSync"><i class="fas fa-sync"></i> {{Synchroniser les salles}}</a>
 				<div id="div_vennuResult" style="margin-top:10px;"></div>
-				<div class="help-block">{{Sauvegardez avant de synchroniser. Ensuite, le plugin lit Vennu toutes les 5 minutes et ajoute tout seul les nouvelles salles.}}</div>
+				<div class="help-block">{{Sauvegardez avant de synchroniser. Ensuite, le plugin lit Vennu chaque minute et ajoute tout seul les nouvelles salles.}}</div>
 			</div>
 		</div>
 	</fieldset>

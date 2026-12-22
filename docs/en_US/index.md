@@ -48,7 +48,7 @@ On the plugin configuration page:
 
 Then put each device in the Jeedom object (room) of your choice.
 
-The plugin reads Vennu **every 5 minutes** and recalculates the values **every minute** from the last schedule received. A new room is added automatically; a room renamed in Vennu is renamed in Jeedom (unless you renamed it yourself); a room deleted in Vennu is not deleted in Jeedom, it is marked “Not in Vennu”.
+The plugin reads Vennu and recalculates the values **every minute**. If Vennu does not answer, the last schedule received is still used. A new room is added automatically; a room renamed in Vennu is renamed in Jeedom (unless you renamed it yourself); a room deleted in Vennu is not deleted in Jeedom, it is marked “Not in Vennu”.
 
 ## 4. Commands
 
@@ -77,7 +77,7 @@ Times are the venue's local time (Oslo time for Vennu); minutes are computed on 
 | Last error | text info | message of the last error, or `-` |
 | Refresh | action | reads Vennu right away |
 
-If Vennu does not answer (Internet outage, for example), the plugin keeps the last schedule received and keeps counting down; “Vennu connection OK” goes to 0. A cancelled booking disappears at the next read (5 minutes at most).
+If Vennu does not answer (Internet outage, for example), the plugin keeps the last schedule received and keeps counting down; “Vennu connection OK” goes to 0. A cancelled booking disappears at the next read (one minute at most).
 
 ## 5. Calendar: events created automatically
 
@@ -95,7 +95,7 @@ An **event template** is set up only once. On the plugin page, click **Event tem
 - **Colours** and **Hide on the widget**: as in the Calendar.
 - **Start actions** and **End actions**: your commands, chosen with the button on the right of each line, for example `#[Building 5][Studio][Comfort]#` at the start and `#[Building 5][Studio][Frost protection]#` at the end. In summer, just change these actions (cool instead of heat).
 
-Click **Save**: events are created right away for the bookings already known, then kept up to date at each read of Vennu (every 5 minutes). **The Calendar runs your actions**, exactly as for an event created by hand; the plugin only places the events at the right times.
+Click **Save**: events are created right away for the bookings already known, then kept up to date at each read of Vennu (every minute). The event list on the Calendar page only updates when you reload the page; the Calendar widget updates by itself. **The Calendar runs your actions**, exactly as for an event created by hand; the plugin only places the events at the right times.
 
 A room can have several templates (for example one for heating the room and one for the ventilation, with different lead times).
 
