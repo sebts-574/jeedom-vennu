@@ -47,7 +47,7 @@ try {
 				$rooms[] = array('id' => (string) $room['id'], 'name' => (string) $room['name'], 'building' => isset($room['building']) && $room['building'] !== null ? (string) $room['building'] : '');
 			}
 		}
-		// Bâtiments (Vennu 2.5.0 et plus ; liste vide avec un Vennu plus ancien).
+		// Bâtiments (Vennu 2.4.3 et plus ; liste vide avec un Vennu plus ancien).
 		$buildings = array();
 		if (is_array($schedule) && isset($schedule['buildings']) && is_array($schedule['buildings'])) {
 			foreach ($schedule['buildings'] as $building) {

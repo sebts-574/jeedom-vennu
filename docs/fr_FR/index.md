@@ -89,7 +89,7 @@ Un **modèle d'évènement** se prépare une seule fois. Dans la page du plugin,
 
 - **Nom de l'évènement** : le nom affiché dans l'Agenda, par exemple `STUDIO` ou `BAT 1 Couloir`.
 - **Agenda** : l'agenda où placer les évènements.
-- **Salles** : la ou les salles Vennu concernées. Avec Vennu 2.5.0 et plus, les salles sont rangées par bâtiment, et vous pouvez cocher un bâtiment entier : toutes ses salles sont concernées, y compris celles ajoutées plus tard au bâtiment dans Vennu.
+- **Salles** : la ou les salles Vennu concernées. Avec Vennu 2.4.3 et plus, les salles sont rangées par bâtiment, et vous pouvez cocher un bâtiment entier : toutes ses salles sont concernées, y compris celles ajoutées plus tard au bâtiment dans Vennu.
 - **Commencer … minutes avant le début de la réservation** : l'avance, par exemple 120 pour préchauffer deux heures avant.
 - **Finir … minutes après la fin** : 0 pour finir avec la réservation, un nombre négatif pour finir avant (par exemple -15).
 - **Couleurs** et **Masquer sur le widget** : comme dans l'Agenda.

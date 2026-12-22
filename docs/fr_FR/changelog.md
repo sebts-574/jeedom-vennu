@@ -2,7 +2,7 @@
 
 # 0.4.0 (en test)
 
-- Bâtiments (avec Vennu 2.5.0 et plus) : dans un modèle d'évènement, les salles sont rangées par bâtiment et on peut cocher un bâtiment entier ; une salle ajoutée plus tard au bâtiment suit toute seule.
+- Bâtiments (avec Vennu 2.4.3 et plus) : dans un modèle d'évènement, les salles sont rangées par bâtiment et on peut cocher un bâtiment entier ; une salle ajoutée plus tard au bâtiment suit toute seule.
 
 # 0.3.0 (22/12/2026)
 

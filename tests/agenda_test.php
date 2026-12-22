@@ -196,7 +196,7 @@ check('deux évènements fusionnés en un : le plus recouvrant gardé', array(ar
 $r = vennuAgenda::reconcile(array(), array());
 check('rien à faire', array('keep' => array(), 'move' => array(), 'create' => array(), 'remove' => array()), $r);
 
-// --- Bâtiments (Vennu 2.5.0) ---
+// --- Bâtiments (Vennu 2.4.3) ---
 $bt = vennuAgenda::normalizeTemplate(array('name' => 'BAT 1', 'calendar' => '1', 'buildings' => array('b1', 'b1', ' ')));
 check('bâtiments sans doublon ni vide', array('b1'), $bt['buildings']);
 check('un bâtiment suffit : aucun problème', array(), vennuAgenda::problems($bt));

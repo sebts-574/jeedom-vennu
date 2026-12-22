@@ -89,7 +89,7 @@ An **event template** is set up only once. On the plugin page, click **Event tem
 
 - **Event name**: the name shown in the Calendar, for example `STUDIO` or `BLDG 1 Corridor`.
 - **Calendar**: the calendar to put the events in.
-- **Rooms**: the Vennu room or rooms concerned. With Vennu 2.5.0 or later, rooms are grouped by building, and you can tick a whole building: all its rooms are concerned, including rooms added to the building later in Vennu.
+- **Rooms**: the Vennu room or rooms concerned. With Vennu 2.4.3 or later, rooms are grouped by building, and you can tick a whole building: all its rooms are concerned, including rooms added to the building later in Vennu.
 - **Start … minutes before the start of the booking**: the lead time, for example 120 to preheat two hours before.
 - **End … minutes after the end**: 0 to end with the booking, a negative number to end before (for example -15).
 - **Colours** and **Hide on the widget**: as in the Calendar.
