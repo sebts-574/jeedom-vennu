@@ -7,6 +7,7 @@
   const warning = root.querySelector('#div_vennuTemplatesWarning')
   let calendars = []
   let rooms = []
+  let buildings = []
 
   function esc(value) {
     const div = document.createElement('div')
@@ -70,7 +71,7 @@
   }
 
   function templatePanel(t) {
-    t = t || { enabled: 1, dailyEvent: 0, idleDays: '', startOffset: 0, endOffset: 0, color: '#2980b9', textColor: '#ffffff', rooms: [], start: [], end: [], endNextDay: [], endIdle: [] }
+    t = t || { enabled: 1, dailyEvent: 0, idleDays: '', startOffset: 0, endOffset: 0, color: '#2980b9', textColor: '#ffffff', rooms: [], buildings: [], start: [], end: [], endNextDay: [], endIdle: [] }
     if (t.idleDays == 0) t.idleDays = ''
     const panel = document.createElement('div')
     panel.className = 'panel panel-default vennuTemplate'
@@ -79,13 +80,33 @@
     calendars.forEach(function (c) {
       calendarOptions += '<option value="' + esc(c.id) + '">' + esc(c.name) + (c.enabled == 1 ? '' : ' ({{désactivé}})') + '</option>'
     })
+    const roomBox = function (r) {
+      return '<label class="checkbox-inline" style="margin-left:0;margin-right:15px;"><input type="checkbox" class="vennuRoom" value="' + esc(r.id) + '" data-building="' + esc(r.building || '') + '"> ' + esc(r.name) + '</label>'
+    }
+    const buildingBox = function (id, label) {
+      return '<div class="checkbox" style="margin-top:0;"><label style="font-weight:bold;"><input type="checkbox" class="vennuBuilding" value="' + esc(id) + '"> ' + label + '</label></div>'
+    }
     let roomBoxes = ''
-    rooms.forEach(function (r) {
-      roomBoxes += '<label class="checkbox-inline" style="margin-left:0;margin-right:15px;"><input type="checkbox" class="vennuRoom" value="' + esc(r.id) + '"> ' + esc(r.name) + '</label>'
+    const known = buildings.map(function (b) { return b.id })
+    buildings.forEach(function (b) {
+      const inside = rooms.filter(function (r) { return r.building == b.id })
+      roomBoxes += '<div class="vennuBuildingGroup" style="margin-bottom:8px;">' + buildingBox(b.id, '<i class="fas fa-building"></i> ' + esc(b.name) + ' <span style="font-weight:normal;">({{tout le bâtiment, y compris les salles ajoutées plus tard}})</span>')
+      roomBoxes += '<div style="padding-left:20px;">' + (inside.length ? inside.map(roomBox).join('') : '<span class="text-muted">{{Aucune salle pour l’instant}}</span>') + '</div></div>'
     })
+    ;(t.buildings || []).forEach(function (id) {
+      if (known.indexOf(id) < 0) {
+        roomBoxes += buildingBox(id, '<span class="label label-warning">{{Bâtiment absent de Vennu}}</span>')
+      }
+    })
+    const others = rooms.filter(function (r) { return !r.building || known.indexOf(r.building) < 0 })
+    if (others.length && buildings.length) {
+      roomBoxes += '<div class="checkbox" style="margin-top:0;font-weight:bold;">{{Autres salles}}</div><div style="padding-left:20px;">' + others.map(roomBox).join('') + '</div>'
+    } else {
+      roomBoxes += others.map(roomBox).join('')
+    }
     ;(t.rooms || []).forEach(function (id) {
       if (!rooms.some(function (r) { return r.id == id })) {
-        roomBoxes += '<label class="checkbox-inline" style="margin-left:0;margin-right:15px;"><input type="checkbox" class="vennuRoom" value="' + esc(id) + '"> <span class="label label-warning">{{Salle absente de Vennu}}</span></label>'
+        roomBoxes += '<label class="checkbox-inline" style="margin-left:0;margin-right:15px;"><input type="checkbox" class="vennuRoom" value="' + esc(id) + '" data-building=""> <span class="label label-warning">{{Salle absente de Vennu}}</span></label>'
       }
     })
     if (roomBoxes == '') {
@@ -128,12 +149,30 @@
     panel.querySelectorAll('.vennuRoom').forEach(function (box) {
       box.checked = (t.rooms || []).indexOf(box.value) >= 0
     })
+    panel.querySelectorAll('.vennuBuilding').forEach(function (box) {
+      box.checked = (t.buildings || []).indexOf(box.value) >= 0
+      followBuilding(panel, box)
+    })
     ;['start', 'end', 'endNextDay', 'endIdle'].forEach(function (type) {
       const holder = panel.querySelector('.vennuActions[data-type="' + type + '"]')
       ;(t[type] || []).forEach(function (a) { holder.appendChild(actionRow(a, type)) })
     })
     updateTitle(panel)
     return panel
+  }
+
+  // Bâtiment coché : ses salles sont incluses d'office (cases cochées et grisées).
+  function followBuilding(panel, box) {
+    panel.querySelectorAll('.vennuRoom').forEach(function (room) {
+      if (room.getAttribute('data-building') !== box.value) return
+      if (box.checked) {
+        room.checked = true
+        room.disabled = true
+      } else if (room.disabled) {
+        room.checked = false
+        room.disabled = false
+      }
+    })
   }
 
   function updateTitle(panel) {
@@ -148,7 +187,11 @@
       t.id = panel.getAttribute('data-id')
       t.rooms = []
       panel.querySelectorAll('.vennuRoom').forEach(function (box) {
-        if (box.checked) t.rooms.push(box.value)
+        if (box.checked && !box.disabled) t.rooms.push(box.value)
+      })
+      t.buildings = []
+      panel.querySelectorAll('.vennuBuilding').forEach(function (box) {
+        if (box.checked) t.buildings.push(box.value)
       })
       ;['start', 'end', 'endNextDay', 'endIdle'].forEach(function (type) {
         t[type] = panel.querySelectorAll('.vennuActions[data-type="' + type + '"] .vennuAction').getJeeValues('.expressionAttr')
@@ -162,6 +205,7 @@
     call('getTemplates', {}, function (data) {
       calendars = data.calendars
       rooms = data.rooms
+      buildings = data.buildings || []
       let html = ''
       if (data.agendaAvailable != 1) {
         html += '<div class="alert alert-warning">{{Le plugin Agenda n’est pas installé ou pas activé : installez-le et créez un agenda pour que les modèles créent des évènements.}}</div>'
@@ -224,6 +268,11 @@
   })
 
   root.addEventListener('change', function (event) {
+    const building = event.target.closest('.vennuBuilding')
+    if (building) {
+      followBuilding(building.closest('.vennuTemplate'), building)
+      return
+    }
     const input = event.target.closest('.expressionAttr[data-l1key="cmd"]')
     if (input) {
       showOptions(input.closest('.vennuAction'), input.value, {})

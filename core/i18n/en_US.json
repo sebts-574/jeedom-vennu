@@ -146,6 +146,10 @@
 		"minutes après la fin de la réservation (nombre négatif : avant la fin)": "minutes after the end of the booking (negative number: before the end)",
 		"minutes avant le début de la réservation": "minutes before the start of the booking",
 		"mis à jour": "updated",
-		"supprimé(s)": "deleted"
+		"supprimé(s)": "deleted",
+		"tout le bâtiment, y compris les salles ajoutées plus tard": "the whole building, including rooms added later",
+		"Aucune salle pour l’instant": "No room yet",
+		"Bâtiment absent de Vennu": "Building no longer in Vennu",
+		"Autres salles": "Other rooms"
 	}
 }

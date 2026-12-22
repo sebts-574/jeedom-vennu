@@ -196,5 +196,38 @@ check('deux évènements fusionnés en un : le plus recouvrant gardé', array(ar
 $r = vennuAgenda::reconcile(array(), array());
 check('rien à faire', array('keep' => array(), 'move' => array(), 'create' => array(), 'remove' => array()), $r);
 
+// --- Bâtiments (Vennu 2.5.0) ---
+$bt = vennuAgenda::normalizeTemplate(array('name' => 'BAT 1', 'calendar' => '1', 'buildings' => array('b1', 'b1', ' ')));
+check('bâtiments sans doublon ni vide', array('b1'), $bt['buildings']);
+check('un bâtiment suffit : aucun problème', array(), vennuAgenda::problems($bt));
+check('sans bâtiments : liste vide', array(), vennuAgenda::normalizeTemplate(array())['buildings']);
+$bs = array(
+	'rooms' => array(
+		array('id' => 'cabine', 'name' => 'Cabine', 'building' => 'b1'),
+		array('id' => 'grande', 'name' => 'Grande salle', 'building' => 'b1'),
+		array('id' => 'studio', 'name' => 'Studio', 'building' => null),
+		array('id' => 'club', 'name' => 'Club', 'building' => 'b2'),
+	),
+	'bookings' => array(
+		booking('cabine', '2026-12-23 09:00', '2026-12-23 10:00'),
+		booking('grande', '2026-12-24 18:00', '2026-12-24 20:00'),
+		booking('studio', '2026-12-25 09:00', '2026-12-25 10:00'),
+		booking('club', '2026-12-26 09:00', '2026-12-26 10:00'),
+	),
+);
+check('salles du bâtiment coché', array('cabine', 'grande'), vennuAgenda::templateRooms($bs, $bt));
+check('bâtiment + salle cochée à part', array('studio', 'cabine', 'grande'), vennuAgenda::templateRooms($bs, array_merge($bt, array('rooms' => array('studio')))));
+check('évènements des salles du bâtiment seulement', array('23 09:00-23 10:00', '24 18:00-24 20:00'), show(vennuAgenda::desiredEvents($bs, $bt, oslo('2026-12-22 12:00'))));
+$moved = $bs;
+$moved['rooms'][2]['building'] = 'b1';
+check('salle ajoutée plus tard au bâtiment : suit toute seule', array('23 09:00-23 10:00', '24 18:00-24 20:00', '25 09:00-25 10:00'), show(vennuAgenda::desiredEvents($moved, $bt, oslo('2026-12-22 12:00'))));
+$old = $bs;
+foreach ($old['rooms'] as &$r) {
+	unset($r['building']);
+}
+unset($r);
+check('Vennu sans bâtiments : aucune salle par bâtiment', array(), vennuAgenda::templateRooms($old, $bt));
+check('Vennu sans bâtiments : salles cochées inchangées', array('studio'), vennuAgenda::templateRooms($old, array_merge($bt, array('rooms' => array('studio')))));
+
 echo $failures == 0 ? "\nTous les tests passent.\n" : "\n$failures test(s) en échec.\n";
 exit($failures == 0 ? 0 : 1);

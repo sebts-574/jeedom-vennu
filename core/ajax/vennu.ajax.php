@@ -44,7 +44,16 @@ try {
 		$schedule = vennu::storedSchedule();
 		if (is_array($schedule) && isset($schedule['rooms']) && is_array($schedule['rooms'])) {
 			foreach ($schedule['rooms'] as $room) {
-				$rooms[] = array('id' => (string) $room['id'], 'name' => (string) $room['name']);
+				$rooms[] = array('id' => (string) $room['id'], 'name' => (string) $room['name'], 'building' => isset($room['building']) && $room['building'] !== null ? (string) $room['building'] : '');
+			}
+		}
+		// Bâtiments (Vennu 2.5.0 et plus ; liste vide avec un Vennu plus ancien).
+		$buildings = array();
+		if (is_array($schedule) && isset($schedule['buildings']) && is_array($schedule['buildings'])) {
+			foreach ($schedule['buildings'] as $building) {
+				if (is_array($building) && isset($building['id'], $building['name'])) {
+					$buildings[] = array('id' => (string) $building['id'], 'name' => (string) $building['name']);
+				}
 			}
 		}
 		$templates = array();
@@ -55,7 +64,7 @@ try {
 			$template['problems'] = vennuAgenda::problems($template);
 			$templates[] = $template;
 		}
-		ajax::success(array('agendaAvailable' => $available ? 1 : 0, 'calendars' => $calendars, 'rooms' => $rooms, 'templates' => $templates));
+		ajax::success(array('agendaAvailable' => $available ? 1 : 0, 'calendars' => $calendars, 'rooms' => $rooms, 'buildings' => $buildings, 'templates' => $templates));
 	}
 
 	// Enregistrement des modèles, puis mise à jour de l'Agenda avec le dernier planning lu.

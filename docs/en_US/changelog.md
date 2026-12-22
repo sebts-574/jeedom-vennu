@@ -1,5 +1,9 @@
 # Vennu plugin changelog
 
+# 0.4.0 (testing)
+
+- Buildings (with Vennu 2.5.0 or later): in an event template, rooms are grouped by building and a whole building can be ticked; a room added to the building later follows automatically.
+
 # 0.3.0 (2026-12-22)
 
 - Event templates: “A single event per day” checkbox (from the first to the last booking of the day).

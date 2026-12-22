@@ -32,21 +32,15 @@ class vennuAgenda {
 		if ($id === '') {
 			$id = 'tpl_' . bin2hex(random_bytes(6));
 		}
-		$rooms = array();
-		if (isset($t['rooms']) && is_array($t['rooms'])) {
-			foreach ($t['rooms'] as $room) {
-				$room = trim((string) $room);
-				if ($room !== '' && !in_array($room, $rooms, true)) {
-					$rooms[] = $room;
-				}
-			}
-		}
+		$rooms = self::idList(isset($t['rooms']) ? $t['rooms'] : array());
+		$buildings = self::idList(isset($t['buildings']) ? $t['buildings'] : array());
 		return array(
 			'id' => $id,
 			'enabled' => self::flag($t, 'enabled', 1),
 			'name' => trim(isset($t['name']) ? (string) $t['name'] : ''),
 			'calendar' => isset($t['calendar']) ? trim((string) $t['calendar']) : '',
 			'rooms' => $rooms,
+			'buildings' => $buildings,
 			'startOffset' => self::bounded($t, 'startOffset', 0, 0, self::MAX_START_OFFSET),
 			'endOffset' => self::bounded($t, 'endOffset', 0, -self::MAX_END_OFFSET, self::MAX_END_OFFSET),
 			'color' => self::color($t, 'color', '#2980b9'),
@@ -70,10 +64,50 @@ class vennuAgenda {
 		if ($t['calendar'] === '') {
 			$problems[] = 'calendar';
 		}
-		if (count($t['rooms']) == 0) {
+		if (count($t['rooms']) == 0 && count(self::templateBuildings($t)) == 0) {
 			$problems[] = 'rooms';
 		}
 		return $problems;
+	}
+
+	/* Liste d'identifiants sans vide ni doublon. */
+	private static function idList($values) {
+		$result = array();
+		if (!is_array($values)) {
+			return $result;
+		}
+		foreach ($values as $value) {
+			$value = trim((string) $value);
+			if ($value !== '' && !in_array($value, $result, true)) {
+				$result[] = $value;
+			}
+		}
+		return $result;
+	}
+
+	private static function templateBuildings($t) {
+		return isset($t['buildings']) && is_array($t['buildings']) ? $t['buildings'] : array();
+	}
+
+	/*
+	 * Salles visées par un modèle : celles cochées une à une, plus toutes les salles
+	 * des bâtiments cochés d'après le dernier planning de Vennu (une salle ajoutée
+	 * plus tard à un bâtiment suit donc toute seule).
+	 */
+	public static function templateRooms($schedule, $template) {
+		$rooms = isset($template['rooms']) && is_array($template['rooms']) ? array_map('strval', $template['rooms']) : array();
+		$buildings = self::templateBuildings($template);
+		if (count($buildings) > 0 && is_array($schedule) && isset($schedule['rooms']) && is_array($schedule['rooms'])) {
+			foreach ($schedule['rooms'] as $room) {
+				if (!is_array($room) || !isset($room['id']) || !isset($room['building']) || $room['building'] === null) {
+					continue;
+				}
+				if (in_array((string) $room['building'], $buildings, true) && !in_array((string) $room['id'], $rooms, true)) {
+					$rooms[] = (string) $room['id'];
+				}
+			}
+		}
+		return $rooms;
 	}
 
 	/* Actions sous une forme stable : commande, options non vides en texte, triées. */
@@ -159,13 +193,14 @@ class vennuAgenda {
 			};
 		}
 		$daily = !empty($template['dailyEvent']);
+		$rooms = self::templateRooms($schedule, $template);
 		$intervals = array();
 		foreach ($kept as $k) {
 			$intervals[] = array('start' => intval($k['start']), 'end' => intval($k['end']), 'day' => isset($k['day']) && $k['day'] !== '' ? $k['day'] : $dayOf(intval($k['start'])));
 		}
 		$bookings = isset($schedule['bookings']) && is_array($schedule['bookings']) ? $schedule['bookings'] : array();
 		foreach ($bookings as $b) {
-			if (!isset($b['room'], $b['startTs'], $b['endTs']) || !in_array((string) $b['room'], $template['rooms'], true)) {
+			if (!isset($b['room'], $b['startTs'], $b['endTs']) || !in_array((string) $b['room'], $rooms, true)) {
 				continue;
 			}
 			$start = intval($b['startTs']) - 60 * $template['startOffset'];
