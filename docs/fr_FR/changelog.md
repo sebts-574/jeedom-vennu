@@ -1,6 +1,6 @@
 # Journal des versions du plugin Vennu
 
-# 0.4.0 (en test)
+# 0.4.0 (23/12/2026)
 
 - Bâtiments (avec Vennu 2.4.3 et plus) : dans un modèle d'évènement, les salles sont rangées par bâtiment et on peut cocher un bâtiment entier ; une salle ajoutée plus tard au bâtiment suit toute seule.
 

@@ -1,6 +1,6 @@
 # Vennu plugin changelog
 
-# 0.4.0 (testing)
+# 0.4.0 (2026-12-23)
 
 - Buildings (with Vennu 2.4.3 or later): in an event template, rooms are grouped by building and a whole building can be ticked; a room added to the building later follows automatically.
 
