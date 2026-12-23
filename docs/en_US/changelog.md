@@ -1,5 +1,9 @@
 # Vennu plugin changelog
 
+# 0.4.1 (testing)
+
+- Thermostat (Smart start): when a booking is cancelled or moved, the early start the thermostat scheduled for it is cleared, even when no other event follows; if early heating has already started, the event's end actions are run.
+
 # 0.4.0 (2026-12-23)
 
 - Buildings (with Vennu 2.4.3 or later): in an event template, rooms are grouped by building and a whole building can be ticked; a room added to the building later follows automatically.

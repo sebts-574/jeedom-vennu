@@ -229,5 +229,17 @@ unset($r);
 check('Vennu sans bâtiments : aucune salle par bâtiment', array(), vennuAgenda::templateRooms($old, $bt));
 check('Vennu sans bâtiments : salles cochées inchangées', array('studio'), vennuAgenda::templateRooms($old, array_merge($bt, array('rooms' => array('studio')))));
 
+// --- Démarrage anticipé du Thermostat ---
+check('commandes des actions', array('65', '67'), vennuAgenda::actionCmdIds(array(array('cmd' => '#65#'), array('cmd' => ' #67# '), array('cmd' => '#65#'), array('cmd' => 'variable(x)'), 'bad')));
+$next = array('date' => '2026-12-23 16:11:00', 'calendar_id' => 3, 'cmd' => 65, 'type' => 'mode', 'event' => array());
+$dates = array('2026-12-23 16:11:00', '2026-12-23 17:11:00');
+check('démarrage qui vise l\'évènement', true, vennuAgenda::smartStartMatches($next, '3', $dates, array('65', '67')));
+check('autre agenda : non', false, vennuAgenda::smartStartMatches($next, '4', $dates, array('65', '67')));
+check('autre heure : non', false, vennuAgenda::smartStartMatches(array_merge($next, array('date' => '2026-12-23 16:12:00')), '3', $dates, array('65', '67')));
+check('autre commande : non', false, vennuAgenda::smartStartMatches($next, '3', $dates, array('66')));
+check('consigne du thermostat', true, vennuAgenda::smartStartMatches(array('date' => '2026-12-23 17:11:00', 'calendar_id' => '3', 'type' => 'thermostat', 'consigne' => 19), '3', $dates, array('70'), '70'));
+check('consigne d\'un autre thermostat : non', false, vennuAgenda::smartStartMatches(array('date' => '2026-12-23 17:11:00', 'calendar_id' => '3', 'type' => 'thermostat'), '3', $dates, array('70'), '71'));
+check('option incomplète : non', false, vennuAgenda::smartStartMatches(array('date' => '2026-12-23 16:11:00'), '3', $dates, array('65')));
+
 echo $failures == 0 ? "\nTous les tests passent.\n" : "\n$failures test(s) en échec.\n";
 exit($failures == 0 ? 0 : 1);

@@ -25,6 +25,7 @@
 require_once __DIR__ . '/../../../../core/php/core.inc.php';
 require_once __DIR__ . '/vennuSchedule.class.php';
 require_once __DIR__ . '/vennuAgenda.class.php';
+require_once __DIR__ . '/vennuThermostat.class.php';
 
 class vennu extends eqLogic {
 	/* La clé du lieu est rangée chiffrée par Jeedom. */
@@ -356,6 +357,7 @@ class vennu extends eqLogic {
 			return $summary;
 		}
 		$now = time();
+		vennuThermostat::begin();
 		$byTemplate = array();
 		foreach (calendar_event::searchByCmd_param('"' . self::AGENDA_TEMPLATE . '"') as $event) {
 			$templateId = (string) $event->getCmd_param(self::AGENDA_TEMPLATE, '');
@@ -425,6 +427,7 @@ class vennu extends eqLogic {
 				self::removeAgendaEvent($event, $summary);
 			}
 		}
+		self::followSmartStarts($now);
 		foreach (array_keys($calendars) as $calendarId) {
 			$calendar = eqLogic::byId($calendarId);
 			if (is_object($calendar)) {
@@ -435,6 +438,45 @@ class vennu extends eqLogic {
 			log::add(__CLASS__, 'info', 'Agenda : ' . json_encode($summary));
 		}
 		return $summary;
+	}
+
+	/*
+	 * Démarrages anticipés du Thermostat : retient ceux qui visent nos évènements
+	 * à venir, oublie les évènements disparus, fait recalculer les thermostats
+	 * dont un démarrage a été effacé (voir vennuThermostat.class.php).
+	 */
+	private static function followSmartStarts($now) {
+		if (!vennuThermostat::available()) {
+			return;
+		}
+		$live = array();
+		foreach (calendar_event::searchByCmd_param('"' . self::AGENDA_TEMPLATE . '"') as $event) {
+			if ((string) $event->getCmd_param(self::AGENDA_TEMPLATE, '') === '' || strtotime($event->getEndDate()) <= $now) {
+				continue;
+			}
+			$live[(string) $event->getId()] = true;
+			if (strtotime($event->getStartDate()) > $now && $event->getCmd_param('in_progress', 0) != 1) {
+				vennuThermostat::remember($event);
+			}
+		}
+		vennuThermostat::finish($live);
+	}
+
+	/*
+	 * Réservation annulée ou repoussée alors que le Thermostat a déjà commencé
+	 * à chauffer en avance pour elle : les actions de fin de l'évènement sont
+	 * lancées (par exemple Absent), sauf si un autre évènement en cours utilise
+	 * le même mode. Sans actions de fin, rien n'est lancé.
+	 */
+	private static function stopPreheat($event, $snap, $now) {
+		if (strtotime($snap['start']) <= $now || $event->getCmd_param('in_progress', 0) == 1) {
+			return;
+		}
+		if (count((array) $event->getCmd_param('end', array())) == 0 || !vennuThermostat::preheatStarted($snap, $now) || vennuThermostat::usedByAnotherRunningEvent($snap)) {
+			return;
+		}
+		log::add(__CLASS__, 'info', 'Thermostat : chauffe anticipée arrêtée (réservation annulée ou repoussée), actions de fin de « ' . $event->getCmd_param('eventName', '') . ' » lancées');
+		$event->doAction('end');
 	}
 
 	private static function agendaDate($ts) {
@@ -480,7 +522,12 @@ class vennu extends eqLogic {
 	private static function updateAgendaEvent($event, $template, $wanted, $moved, &$summary) {
 		try {
 			$changed = false;
+			$snap = vennuThermostat::snapshot($event);
 			if ($moved && (strtotime($event->getStartDate()) != $wanted['start'] || strtotime($event->getEndDate()) != $wanted['end'])) {
+				vennuThermostat::forget($snap);
+				if ($wanted['start'] > strtotime($snap['start'])) {
+					self::stopPreheat($event, $snap, time());
+				}
 				$event->setStartDate(self::agendaDate($wanted['start']));
 				$event->setEndDate(self::agendaDate($wanted['end']));
 			} else {
@@ -495,6 +542,7 @@ class vennu extends eqLogic {
 			$actionsNow = vennuAgenda::actionsFingerprint($event->getCmd_param('start', array()), $event->getCmd_param('end', array()));
 			$actionsWanted = vennuAgenda::actionsFingerprint($template['start'], $endActions);
 			if ($actionsNow !== $actionsWanted && $actionsNow === $event->getCmd_param(self::AGENDA_ACTIONS, '')) {
+				vennuThermostat::forget($snap);
 				$event->setCmd_param('start', $template['start']);
 				$event->setCmd_param('end', $endActions);
 				$event->setCmd_param(self::AGENDA_ACTIONS, $actionsWanted);
@@ -520,13 +568,22 @@ class vennu extends eqLogic {
 		}
 	}
 
-	/** Retire un évènement à venir ; s'il est en cours, ses actions de fin sont lancées d'abord. */
+	/**
+	 * Retire un évènement à venir ; s'il est en cours (ou si le Thermostat a déjà
+	 * commencé à chauffer en avance pour lui), ses actions de fin sont lancées
+	 * d'abord. Le démarrage anticipé programmé pour lui est effacé.
+	 */
 	private static function removeAgendaEvent($event, &$summary) {
 		try {
+			$snap = vennuThermostat::snapshot($event);
 			if ($event->getCmd_param('in_progress', 0) == 1) {
 				$event->doAction('end');
+			} else {
+				self::stopPreheat($event, $snap, time());
 			}
+			vennuThermostat::forget($snap);
 			$event->remove();
+			vennuThermostat::drop($snap['id']);
 			$summary['removed']++;
 		} catch (Throwable $e) {
 			$summary['errors']++;

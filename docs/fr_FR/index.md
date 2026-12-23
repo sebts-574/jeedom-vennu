@@ -102,6 +102,8 @@ Le plugin choisit tout seul la bonne liste d'actions de fin d'après les réserv
 
 **Avec le plugin Thermostat** (option Smart start) : mettez une avance de **0** et un mode du thermostat (Confort…) en action de début. Le thermostat repère lui-même l'évènement dans l'Agenda et lance la chauffe à temps, d'après la température de la pièce et de l'extérieur. Gardez une avance pour les appareils qui n'anticipent pas tout seuls (ventilation, portail…).
 
+Quand une réservation est annulée ou déplacée, le plugin efface aussi le démarrage anticipé que le thermostat avait programmé pour elle, puis lui fait recalculer le suivant : le thermostat ne chauffe plus pour une réservation annulée, même s'il n'y a pas d'autre évènement après. Si la chauffe anticipée a déjà commencé, le plugin lance les actions de fin de l'évènement (par exemple Absent), sauf si le mode du thermostat a été changé à la main entre-temps ou si un autre évènement en cours utilise le même mode. Sans actions de fin dans le modèle, il ne lance rien.
+
 Cliquez sur **Sauvegarder** : les évènements sont créés tout de suite pour les réservations déjà connues, puis tenus à jour à chaque lecture de Vennu (chaque minute). La liste des évènements de la page de l'Agenda ne se met à jour qu'en rechargeant la page ; le widget de l'Agenda, lui, se met à jour tout seul. **C'est l'Agenda qui lance vos actions**, exactement comme pour un évènement créé à la main ; le plugin ne fait que placer les évènements aux bons horaires.
 
 Une même salle peut avoir plusieurs modèles (par exemple un pour le chauffage de la salle, un pour la ventilation, avec des avances différentes).

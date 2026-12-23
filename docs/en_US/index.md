@@ -102,6 +102,8 @@ The plugin picks the right end actions on its own from the template's next booki
 
 **With the Thermostat plugin** (Smart start option): set a lead time of **0** and a thermostat mode (Comfort…) as start action. The thermostat finds the event in the Calendar itself and starts heating in time, from the room and outdoor temperatures. Keep a lead time for devices that do not anticipate on their own (ventilation, gate…).
 
+When a booking is cancelled or moved, the plugin also clears the early start the thermostat had scheduled for it, then has it work out the next one: the thermostat no longer heats for a cancelled booking, even when no other event follows. If early heating has already started, the plugin runs the event's end actions (for example Away), unless the thermostat mode was changed by hand in the meantime or another running event uses the same mode. With no end actions in the template, it runs nothing.
+
 Click **Save**: events are created right away for the bookings already known, then kept up to date at each read of Vennu (every minute). The event list on the Calendar page only updates when you reload the page; the Calendar widget updates by itself. **The Calendar runs your actions**, exactly as for an event created by hand; the plugin only places the events at the right times.
 
 A room can have several templates (for example one for heating the room and one for the ventilation, with different lead times).

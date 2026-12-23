@@ -1,7 +1,7 @@
 {
 	"id": "vennu",
 	"name": "Vennu",
-	"pluginVersion": "0.4.0",
+	"pluginVersion": "0.4.1",
 	"description": {
 		"fr_FR": "Relie Jeedom à Vennu (réservation de salles) : chaque salle d'un lieu devient un équipement qui indique si elle est occupée et dans combien de minutes commence la prochaine réservation. Avec le plugin Agenda, des « modèles d'évènement » créent tout seuls les évènements de l'Agenda (vos actions de début et de fin) d'après les réservations.",
 		"en_US": "Connects Jeedom to Vennu (room booking): each room of a venue becomes a device that tells whether it is booked and in how many minutes the next booking starts. With the Calendar plugin, “event templates” create Calendar events (your start and end actions) from the bookings on their own."

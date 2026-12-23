@@ -110,6 +110,34 @@ class vennuAgenda {
 		return $rooms;
 	}
 
+	/* Identifiants des commandes d'une liste d'actions (« #123# » → « 123 »), sans doublon. */
+	public static function actionCmdIds($actions) {
+		$ids = array();
+		foreach (is_array($actions) ? $actions : array() as $action) {
+			if (is_array($action) && isset($action['cmd']) && preg_match('/^#(\d+)#$/', trim((string) $action['cmd']), $m) && !in_array($m[1], $ids, true)) {
+				$ids[] = $m[1];
+			}
+		}
+		return $ids;
+	}
+
+	/*
+	 * Un démarrage anticipé du Thermostat (option « next » de sa tâche) vise-t-il
+	 * cet évènement ? Même agenda, même heure (début ou fin) et une commande de
+	 * l'évènement : un mode du thermostat, ou sa consigne ($thermostatCmdId).
+	 */
+	public static function smartStartMatches($next, $calendarId, $dates, $cmdIds, $thermostatCmdId = '') {
+		if (!is_array($next) || !isset($next['date'], $next['calendar_id'])) {
+			return false;
+		}
+		if ((string) $next['calendar_id'] !== (string) $calendarId || !in_array((string) $next['date'], array_map('strval', $dates), true)) {
+			return false;
+		}
+		$type = isset($next['type']) ? $next['type'] : '';
+		$cmd = $type == 'mode' ? (isset($next['cmd']) ? (string) $next['cmd'] : '') : ($type == 'thermostat' ? (string) $thermostatCmdId : '');
+		return $cmd !== '' && in_array($cmd, array_map('strval', $cmdIds), true);
+	}
+
 	/* Actions sous une forme stable : commande, options non vides en texte, triées. */
 	public static function normalizeActions($actions) {
 		$result = array();

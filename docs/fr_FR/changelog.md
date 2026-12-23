@@ -1,5 +1,9 @@
 # Journal des versions du plugin Vennu
 
+# 0.4.1 (en test)
+
+- Thermostat (Smart start) : quand une réservation est annulée ou déplacée, le démarrage anticipé programmé par le thermostat pour elle est effacé, même s'il n'y a pas d'autre évènement après ; si la chauffe anticipée a déjà commencé, les actions de fin de l'évènement sont lancées.
+
 # 0.4.0 (23/12/2026)
 
 - Bâtiments (avec Vennu 2.4.3 et plus) : dans un modèle d'évènement, les salles sont rangées par bâtiment et on peut cocher un bâtiment entier ; une salle ajoutée plus tard au bâtiment suit toute seule.
